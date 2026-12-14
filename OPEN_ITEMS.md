@@ -13,3 +13,9 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 6 | Pumps fitted but no pump curve has readings. | Blocking flag `PUMP_CURVE_MISSING`; the suggestion itself still follows the tested curves, so it can read PASS with this flag. | Macky, then Ian |
 | 7 | Flow coefficients for annubar sizes other than 50 mm (80 and 150 mm seen). | No flow, blocking flag `UNSUPPORTED_ANNUBAR_SIZE`. | Ian, Stefan |
 | 8 | Duplicate flow readings on one curve. | Flagged `CURVE_SUSPECT`; the lower pressure is used at that flow. | Ian |
+| 9 | Which fields are required, and which are blocking or advisory. | `rules/hydrant.toml` and `rules/sprinkler.toml` as proposed; for example tester name and orifice size are advisory, Result is blocking. | Ian (fields), Macky (severity split) |
+| 10 | Minimum number of photos per form. | Not set: the count is reported with `THRESHOLD_NOT_SET`. The sampled hydrant forms kept 4 to 7 content photos. | Ian |
+| 11 | Blur threshold. | Not set: each photo's score is reported with `THRESHOLD_NOT_SET`. Needs a handful of photos Ian marks acceptable or not; the score depends on image size. | Ian |
+| 12 | What each photo must show (photo subject). | Not set; the subject check is the stub and reports `UNCHECKED`. | Ian |
+| 13 | Numeric bounds for static and flowing pressure. | Not set: the value is reported with `THRESHOLD_NOT_SET`. | Ian |
+| 14 | Sprinkler sheet with Site left blank. | Advisory, not blocking (some sampled sheets leave it blank). | Ian |

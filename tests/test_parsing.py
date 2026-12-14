@@ -121,6 +121,13 @@ def test_pressure_with_pump_note_parses_and_is_detected() -> None:
     assert not mentions_with_pump(None)
 
 
+@pytest.mark.parametrize(("raw", "expected"), [("-15 kPa", "-15"), ("-20", "-20")])
+def test_minus_sign_is_kept_not_dropped(raw: str, expected: str) -> None:
+    value, flags = parse_measurement(raw, Quantity.PRESSURE, field="suction", default_unit="kPa")
+    assert value.value == Decimal(expected)
+    assert flags == ()
+
+
 def test_extra_count_after_pressure_is_not_ambiguous() -> None:
     value, flags = parse_measurement("640 kPa / 1 hydrant", Quantity.PRESSURE, field="static")
     assert value.value == Decimal("640")

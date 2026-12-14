@@ -18,7 +18,7 @@ EXTRA_TEXT = "EXTRA_TEXT"
 
 Flags = tuple[Flag, ...]
 
-_NUMBER = r"(?<![\d.])\d+(?:\.\d+)?"
+_NUMBER = r"(?<![\d.])-?\d+(?:\.\d+)?"
 _UNITS = "|".join(re.escape(unit) for unit in sorted(UNIT_ALIASES, key=len, reverse=True))
 # A number followed by a unit the forms use; a stray full stop after the number is allowed.
 _VALUE_WITH_UNIT = re.compile(rf"({_NUMBER})\.?\s*({_UNITS})(?![a-z])", re.IGNORECASE)

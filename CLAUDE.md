@@ -19,6 +19,11 @@ src/hsft/
   flow.py      sprinkler flow from inches of mercury (50 mm annubar only)
   verdict.py   step 27 suggestion: demand against every tested supply curve, never extended
   curves.py    supply curves from a FlowTest via mappings/curves.toml
+  checks.py    step 23 completeness engine; rules loaded from rules/*.toml; flags only
+  blur.py      photo sharpness score (variance of the Laplacian, Pillow and numpy)
+  photo_subject.py  PhotoSubjectChecker protocol and the default StubSubjectChecker
+rules/
+  hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/
   curves.toml  column-to-curve mapping, PROPOSED_UNCONFIRMED until Ian confirms
 OPEN_ITEMS.md  unconfirmed assumptions and who must answer them

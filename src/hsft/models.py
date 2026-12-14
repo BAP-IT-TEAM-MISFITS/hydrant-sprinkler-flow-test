@@ -93,9 +93,10 @@ class Provenance(Record):
 
 
 class Photo(Record):
+    """A photo on the form. Its bytes travel separately, keyed by sha256."""
+
     index: int = Field(ge=0)
     sha256: str = Field(pattern=SHA256_PATTERN)
-    blur_score: float | None = None
 
 
 class ReportReadings(Record):

@@ -14,11 +14,13 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 |---|---|---|
 | M1 | Domain models, unit and date parsing, sprinkler flow formula, repository guards | Done |
 | M2 | Step 27 pass or fail suggestion and the column-to-curve mapping | Done |
+| M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done, awaiting commit approval |
 
 ## Structure
 
 ```text
-src/hsft/   models, units, parsing, flow, verdict, curves
+src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject
+rules/      hydrant.toml, sprinkler.toml: completeness rules (PROPOSED_UNCONFIRMED)
 mappings/   curves.toml: which readings make which supply curve (PROPOSED_UNCONFIRMED)
 tests/      unit tests and repository guards
 docs/       architecture.md
@@ -38,11 +40,26 @@ docs/       architecture.md
   never extended. No demand or no tested curve is `NO_DATA`, an automatic fail. Every output
   carries "SUGGESTION ONLY. Ian signs the verdict." and, while the mapping is unconfirmed, says so
   on its first line.
+- **Step 23 completeness check:** runs the rules for the form's template and returns
+  `SUGGEST_COMPLETE` or `SUGGEST_INCOMPLETE` (incomplete when any blocking flag is raised), every
+  flag with its field, rule id and observed value, and the outcome of each rule. Checks: required
+  fields, values that could not be read, values below zero, flowing pressure above static unless
+  "with pump", numeric bounds, photo count, blur score and photo subject. A threshold nobody has
+  set yet is reported with the observed value as `THRESHOLD_NOT_SET`, never as a pass. Photo rules
+  on the Sprinkler Flow Testing Sheet (no photo section) are `NOT_APPLICABLE`. The photo subject
+  check is a stub that reports `UNCHECKED` ("Gemini check disabled") and only runs on photos the
+  blur check did not flag. Ian approves complete or incomplete; the check only advises.
 
 ## Rule tables
 
-`mappings/curves.toml` sets which readings make which curve. Until Ian confirms a section, its
-`status` stays `PROPOSED_UNCONFIRMED`. Open questions are in `OPEN_ITEMS.md`.
+| File | Content |
+|---|---|
+| `rules/hydrant.toml` | Completeness rules for the hydrant report |
+| `rules/sprinkler.toml` | Completeness rules for the sprinkler sheet and the sprinkler test report |
+| `mappings/curves.toml` | Which readings make which supply curve |
+
+Every rule and section stays `PROPOSED_UNCONFIRMED` until Ian confirms it. Thresholds Ian has not
+given are left out of the files (TOML has no null). Open questions are in `OPEN_ITEMS.md`.
 
 ## Requirements
 
