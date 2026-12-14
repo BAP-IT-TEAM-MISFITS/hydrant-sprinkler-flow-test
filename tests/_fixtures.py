@@ -9,9 +9,12 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
+from tests._images import blurred_png, noise_png
 from tests._scan import REPO_ROOT
 
 SYNTHETIC = REPO_ROOT / "fixtures" / "synthetic"
@@ -21,8 +24,13 @@ COLUMNS = (50.0, 190.0, 330.0, 420.0)
 CELL_GAP = 12.0
 FONT = "Helvetica"
 FONT_SIZE = 10
-TOP = 800.0
 LINE_HEIGHT = 20.0
+TABLE_HEADER_SIZE = 6
+TABLE_MARGIN = 40.0
+PHOTO_SIZE = 120.0
+PHOTO_GAP = 20.0
+LOGO_SIZE = 30.0
+PHOTOS = {"sharp": noise_png, "blurred": blurred_png}
 EML_DATE = "Tue, 01 Dec 2026 09:00:00 +1100"
 
 
@@ -31,17 +39,8 @@ def _spec(path: Path) -> dict[str, Any]:
         return tomllib.load(handle)
 
 
-def pdf_from_rows(title: str, rows: list[list[str]], scan: bool = False) -> bytes:
-    """A one-page PDF. Byte-identical for the same input (reportlab invariant mode)."""
-    buffer = io.BytesIO()
-    page = canvas.Canvas(buffer, invariant=1)
-    if scan:
-        page.rect(50, 400, 400, 300, fill=1)
-    if title:
-        page.setFont("Helvetica-Bold", 14)
-        page.drawString(COLUMNS[0], TOP, title)
+def _draw_rows(page: canvas.Canvas, rows: list[list[str]], y: float) -> float:
     page.setFont(FONT, FONT_SIZE)
-    y = TOP - 2 * LINE_HEIGHT
     for row in rows:
         x_end = 0.0
         for index, cell in enumerate(row):
@@ -50,6 +49,63 @@ def pdf_from_rows(title: str, rows: list[list[str]], scan: bool = False) -> byte
                 page.drawString(x, y, cell)
             x_end = x + stringWidth(cell, FONT, FONT_SIZE)
         y -= LINE_HEIGHT
+    return y
+
+
+def _draw_table(page: canvas.Canvas, table: dict[str, Any], width: float, y: float) -> float:
+    columns: list[str] = table["columns"]
+    step = (width - 2 * TABLE_MARGIN) / len(columns)
+    xs = [TABLE_MARGIN + index * step for index in range(len(columns))]
+    page.setFont(FONT, TABLE_HEADER_SIZE)
+    for x, label in zip(xs, columns, strict=True):
+        page.drawString(x, y, label)
+    y -= LINE_HEIGHT
+    page.setFont(FONT, FONT_SIZE)
+    for row in table["rows"]:
+        for x, cell in zip(xs, row, strict=False):
+            if cell:
+                page.drawString(x, y, cell)
+        y -= LINE_HEIGHT
+    return y
+
+
+def _draw_photos(page: canvas.Canvas, photos: list[str], y: float) -> None:
+    y -= PHOTO_SIZE
+    for index, name in enumerate(photos):
+        image = ImageReader(io.BytesIO(PHOTOS[name](index)))
+        page.drawImage(
+            image, COLUMNS[0] + index * (PHOTO_SIZE + PHOTO_GAP), y, PHOTO_SIZE, PHOTO_SIZE
+        )
+
+
+def pdf_from_rows(
+    title: str,
+    rows: list[list[str]],
+    scan: bool = False,
+    *,
+    table: dict[str, Any] | None = None,
+    photos: list[str] | None = None,
+    logo: bool = False,
+    wide: bool = False,
+) -> bytes:
+    """A one-page PDF. Byte-identical for the same input (reportlab invariant mode)."""
+    buffer = io.BytesIO()
+    size = landscape(A4) if wide else A4
+    page = canvas.Canvas(buffer, pagesize=size, invariant=1)
+    top = size[1] - 42
+    if scan:
+        page.rect(50, 200, 400, 300, fill=1)
+    if logo:
+        logo_image = ImageReader(io.BytesIO(noise_png(99, size=16)))
+        page.drawImage(logo_image, size[0] - 80, top - 10, LOGO_SIZE, LOGO_SIZE)
+    if title:
+        page.setFont("Helvetica-Bold", 14)
+        page.drawString(COLUMNS[0], top, title)
+    y = _draw_rows(page, rows, top - 2 * LINE_HEIGHT)
+    if table:
+        y = _draw_table(page, table, size[0], y - LINE_HEIGHT)
+    if photos:
+        _draw_photos(page, photos, y - LINE_HEIGHT)
     page.showPage()
     page.save()
     return buffer.getvalue()
@@ -57,7 +113,15 @@ def pdf_from_rows(title: str, rows: list[list[str]], scan: bool = False) -> byte
 
 def form_pdf(name: str) -> bytes:
     spec = _spec(FORMS / f"{name}.toml")
-    return pdf_from_rows(spec["title"], spec["rows"], spec.get("scan", False))
+    return pdf_from_rows(
+        spec["title"],
+        spec["rows"],
+        spec.get("scan", False),
+        table=spec.get("table"),
+        photos=spec.get("photos"),
+        logo=spec.get("logo", False),
+        wide=spec.get("landscape", False),
+    )
 
 
 BROKEN_PDF = b"%PDF-1.4\nthis is not really a PDF\n"

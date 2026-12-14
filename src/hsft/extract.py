@@ -1,0 +1,336 @@
+"""Reading a form PDF into a FlowTest. The pilot's FormExtractor; a future field app or GoFormz
+API adapter would write the same record.
+
+Values are read next to their printed labels (`hsft.forms`); the sprinkler sheet readings table is
+read by column, under its printed column headings. A label or column that cannot be found, and a
+value that cannot be read, is a flag; nothing is guessed, defaulted or carried over.
+"""
+
+import hashlib
+import re
+from typing import Final, Literal, Protocol
+
+from hsft.flow import sprinkler_flow
+from hsft.forms import (
+    label_end,
+    line_has_label,
+    normal_label,
+    read_labelled,
+    templates_in,
+)
+from hsft.models import (
+    Flag,
+    FlowAtPressure,
+    FlowTest,
+    Measurement,
+    Photo,
+    Provenance,
+    Record,
+    ReportReadings,
+    Severity,
+    SprinklerRow,
+    Template,
+)
+from hsft.parsing import (
+    UNPARSEABLE_VALUE,
+    mentions_with_pump,
+    parse_annubar_mm,
+    parse_date_au,
+    parse_flow_at_pressure,
+    parse_measurement,
+    parse_number,
+)
+from hsft.pdf_text import PdfText, TextLine, Word, read_pdf_photos, read_pdf_text
+from hsft.units import Quantity
+
+TABLE_NOT_FOUND = "TABLE_NOT_FOUND"
+TABLE_COLUMN_NOT_FOUND = "TABLE_COLUMN_NOT_FOUND"
+UNLABELLED_ENTRY = "UNLABELLED_ENTRY"
+
+ROWS = "sprinkler_rows"
+INCHES_COLUMN: Final = "Inches of mercury"
+# Words may start a little left of the printed column heading.
+COLUMN_TOLERANCE: Final = 2.0
+_ROW_NUMBER = re.compile(r"^\d{1,2}$")
+
+ColumnKind = Literal["pressure", "flow", "number"]
+# (printed heading, SprinklerRow field, how to read it). Units are those printed in the heading.
+SHEET_COLUMNS: Final[tuple[tuple[str, str, ColumnKind], ...]] = (
+    ("Discharge KPA", "discharge_kpa", "pressure"),
+    ("Pump 1 discharge KPA", "pump1_discharge_kpa", "pressure"),
+    ("Pump 1 suction KPA", "pump1_suction_kpa", "pressure"),
+    ("Pump 2 discharge KPA", "pump2_discharge_kpa", "pressure"),
+    ("Pump 2 suction KPA", "pump2_suction_kpa", "pressure"),
+    ("Engine temp", "engine_temp", "number"),
+    ("Oil pressure KPA", "oil_pressure_kpa", "pressure"),
+    ("RPM's", "rpm", "number"),
+    ("Flow rate L/M", "flow_rate_on_form", "flow"),
+)
+
+SHEET_FIELDS: Final[dict[str, tuple[str, ...]]] = {
+    "job_number": ("Job #",),
+    "site": ("Site",),
+    "test_date": ("Date",),
+    "annubar_mm": ("Annubar size",),
+    "pumps": ("Pumps",),
+    "duty": ("Duty requirements (L/M @ KPA)",),
+}
+
+
+def _report_fields(subject: str) -> dict[str, tuple[str, ...]]:
+    return {
+        "job_number": ("Job number",),
+        "site": ("Site / address",),
+        "test_date": ("Date",),
+        "testers": ("Name of tester",),
+        "duty": (f"System duty requirements (as per {subject} block plan)",),
+        "report.count_on_site": (f"Number of {subject}s located on site",),
+        "report.elevation_of_highest": (f"Elevation of highest {subject} from booster",),
+        "report.most_disadvantaged_location": (
+            f"Location of most hydraulically disadvantaged {subject}",
+        ),
+        "report.towns_mains_pressure": ("Towns mains pressure at booster",),
+        "report.flow_orifice_size": ("Flow orifice size", "Flow oriface size"),
+        "report.static_pressure": (f"Pressure at {subject} (static)",),
+        "report.flowing_pressure": (f"Pressure at {subject} (flowing)",),
+        "report.result": ("Result",),
+    }
+
+
+class Extraction(Record):
+    """A FlowTest, the flags raised while reading it, and photo bytes keyed by sha256."""
+
+    test: FlowTest
+    flags: tuple[Flag, ...]
+    images: dict[str, bytes]
+
+
+class FormExtractor(Protocol):
+    def extract(self, data: bytes, template: Template, provenance: Provenance) -> Extraction: ...
+
+
+def _flag(code: str, field: str, observed: str, message: str, severity: Severity) -> Flag:
+    return Flag(code=code, severity=severity, field=field, observed=observed, message=message)
+
+
+def _parse_pumps(raw: str | None) -> tuple[bool | None, tuple[Flag, ...]]:
+    if raw is None or not raw.strip():
+        return None, ()
+    text = raw.strip().lower()
+    if text in {"yes", "y", "true"}:
+        return True, ()
+    if text in {"no", "n", "none", "nil", "false"}:
+        return False, ()
+    if text.isdigit():
+        return int(text) > 0, ()
+    message = "expected yes, no or a number of pumps"
+    return None, (_flag(UNPARSEABLE_VALUE, "pumps", raw, message, Severity.ADVISORY),)
+
+
+def _text(value: str | None) -> str | None:
+    return value.strip() if value and value.strip() else None
+
+
+# --- Sprinkler sheet readings table -------------------------------------------------------------
+
+
+def _column_positions(words: tuple[Word, ...]) -> dict[str, float]:
+    """x0 of each printed heading found on one line; longest headings claim their words first."""
+    headings = {INCHES_COLUMN: normal_label(INCHES_COLUMN)} | {
+        field: normal_label(label) for label, field, _ in SHEET_COLUMNS
+    }
+    candidates = [
+        (end - start, start, end, field)
+        for field, label in headings.items()
+        for start in range(len(words))
+        if (end := label_end(words, start, label)) is not None
+    ]
+    used: set[int] = set()
+    positions: dict[str, float] = {}
+    for _, start, end, field in sorted(candidates, key=lambda item: -item[0]):
+        span = set(range(start, end))
+        if field in positions or span & used:
+            continue
+        used |= span
+        positions[field] = words[start].x0
+    return positions
+
+
+def _row_cells(line: TextLine, positions: dict[str, float]) -> dict[str, str]:
+    columns = sorted(positions.items(), key=lambda item: item[1])
+    cells: dict[str, list[str]] = {}
+    for word in line.words[1:]:
+        owner = [field for field, x0 in columns if x0 <= word.x0 + COLUMN_TOLERANCE]
+        if owner and owner[-1] != INCHES_COLUMN:
+            cells.setdefault(owner[-1], []).append(word.text)
+    return {field: " ".join(words) for field, words in cells.items()}
+
+
+def _read_cell(
+    raw: str | None, kind: ColumnKind, field: str
+) -> tuple[Measurement, tuple[Flag, ...]]:
+    if kind == "pressure":
+        return parse_measurement(raw, Quantity.PRESSURE, field, default_unit="kPa")
+    if kind == "flow":
+        return parse_measurement(raw, Quantity.FLOW, field, default_unit="L/M")
+    return parse_number(raw, field)
+
+
+def _read_table(
+    pdf: PdfText, annubar_mm: int | None
+) -> tuple[tuple[SprinklerRow, ...], tuple[Flag, ...]]:
+    header: tuple[int, dict[str, float]] | None = None
+    for index, line in enumerate(pdf.lines):
+        positions = _column_positions(line.words)
+        if INCHES_COLUMN in positions:
+            header = index, positions
+            break
+    if header is None:
+        message = "the readings table (Inches of mercury) was not found"
+        return (), (_flag(TABLE_NOT_FOUND, ROWS, "no table", message, Severity.ADVISORY),)
+    start, positions = header
+    flags = [
+        _flag(
+            TABLE_COLUMN_NOT_FOUND,
+            f"{ROWS}.{field}",
+            f"column '{label}' not found",
+            f"{label}: column not found, so its readings were not read",
+            Severity.ADVISORY,
+        )
+        for label, field, _ in SHEET_COLUMNS
+        if field not in positions
+    ]
+    others = [x0 for field, x0 in positions.items() if field != INCHES_COLUMN]
+    first_value_x = min(others) if others else float("inf")
+    header_page = pdf.lines[start].page
+    rows: list[SprinklerRow] = []
+    for line in pdf.lines[start + 1 :]:
+        first = line.words[0]
+        if line.page != header_page or not _ROW_NUMBER.match(first.text):
+            continue
+        if first.x0 + COLUMN_TOLERANCE >= first_value_x:
+            continue
+        cells = _row_cells(line, positions)
+        if not any(cells.values()):
+            continue
+        inches = int(first.text)
+        values: dict[str, Measurement] = {}
+        for _, field, kind in SHEET_COLUMNS:
+            name = f"{ROWS}[inches_hg={inches}].{field}"
+            values[field], cell_flags = _read_cell(cells.get(field), kind, name)
+            flags.extend(cell_flags)
+        flow = sprinkler_flow(inches, annubar_mm).flow if annubar_mm == 50 else Measurement()
+        rows.append(SprinklerRow(inches_hg=inches, flow_l_per_min=flow, **values))
+    return tuple(rows), tuple(flags)
+
+
+# --- Extractor ----------------------------------------------------------------------------------
+
+
+def _unlabelled(pdf: PdfText, template: Template) -> tuple[tuple[str, ...], tuple[Flag, ...]]:
+    entries = tuple(
+        line.text
+        for line in pdf.lines
+        if not templates_in(line.text) and not line_has_label(line.words, template)
+    )
+    flags = tuple(
+        _flag(
+            UNLABELLED_ENTRY,
+            "unlabelled_entries",
+            entry,
+            "text with no label; kept for Ian, never used",
+            Severity.INFO,
+        )
+        for entry in entries
+    )
+    return entries, flags
+
+
+class PdfFormExtractor:
+    """Text-layer PDFs (pdfplumber). No OCR: a scanned form has no values to read."""
+
+    def extract(self, data: bytes, template: Template, provenance: Provenance) -> Extraction:
+        pdf = read_pdf_text(data)
+        sheet = template is Template.SPRINKLER_SHEET
+        fields = SHEET_FIELDS if sheet else _report_fields(template.kind.value)
+        raw, label_flags = read_labelled(pdf, template, fields)
+        flags: list[Flag] = list(label_flags)
+
+        test_date, date_flags = parse_date_au(raw["test_date"], "test_date")
+        flags.extend(date_flags)
+        duty, duty_flags = (
+            parse_flow_at_pressure(raw["duty"], "duty", "L/M", "KPA")
+            if sheet
+            else parse_flow_at_pressure(raw["duty"], "duty")
+        )
+        flags.extend(duty_flags)
+
+        common = {
+            "job_number": _text(raw["job_number"]),
+            "kind": template.kind,
+            "template": template,
+            "test_date": test_date,
+            "site": _text(raw["site"]),
+            "duty": duty,
+            "provenance": provenance,
+        }
+        images: dict[str, bytes] = {}
+        if sheet:
+            annubar, annubar_flags = parse_annubar_mm(raw["annubar_mm"], "annubar_mm")
+            pumps, pump_flags = _parse_pumps(raw["pumps"])
+            rows, table_flags = _read_table(pdf, annubar)
+            flags.extend((*annubar_flags, *pump_flags, *table_flags))
+            test = FlowTest.model_validate(
+                {**common, "annubar_mm": annubar, "pumps": pumps, "sprinkler_rows": rows}
+            )
+        else:
+            report, report_flags = self._report(raw)
+            flags.extend(report_flags)
+            photos: list[Photo] = []
+            for index, image in enumerate(read_pdf_photos(data)):
+                photo = Photo(index=index, sha256=hashlib.sha256(image).hexdigest())
+                photos.append(photo)
+                images[photo.sha256] = image
+            unlabelled: tuple[str, ...] = ()
+            if template is Template.SPRINKLER_TEST:
+                unlabelled, unlabelled_flags = _unlabelled(pdf, template)
+                flags.extend(unlabelled_flags)
+            tester = _text(raw["testers"])
+            test = FlowTest.model_validate(
+                {
+                    **common,
+                    "testers": (tester,) if tester else (),
+                    "report": report,
+                    "photos": tuple(photos),
+                    "unlabelled_entries": unlabelled,
+                }
+            )
+        return Extraction(test=test, flags=tuple(flags), images=images)
+
+    @staticmethod
+    def _report(raw: dict[str, str | None]) -> tuple[ReportReadings, tuple[Flag, ...]]:
+        flags: list[Flag] = []
+        pressures: dict[str, Measurement] = {}
+        for name in ("static_pressure", "flowing_pressure", "towns_mains_pressure"):
+            field = f"report.{name}"
+            pressures[name], found = parse_measurement(raw[field], Quantity.PRESSURE, field)
+            flags.extend(found)
+        result: FlowAtPressure
+        result, result_flags = parse_flow_at_pressure(raw["report.result"], "report.result")
+        flags.extend(result_flags)
+        with_pump = any(
+            mentions_with_pump(raw[field])
+            for field in ("report.static_pressure", "report.flowing_pressure", "report.result")
+        )
+        readings = ReportReadings(
+            static_pressure=pressures["static_pressure"],
+            flowing_pressure=pressures["flowing_pressure"],
+            towns_mains_pressure=pressures["towns_mains_pressure"],
+            result=result,
+            with_pump=with_pump,
+            count_on_site=_text(raw["report.count_on_site"]),
+            elevation_of_highest=_text(raw["report.elevation_of_highest"]),
+            most_disadvantaged_location=_text(raw["report.most_disadvantaged_location"]),
+            flow_orifice_size=_text(raw["report.flow_orifice_size"]),
+        )
+        return readings, tuple(flags)

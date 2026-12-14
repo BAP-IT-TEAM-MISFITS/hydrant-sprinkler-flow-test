@@ -25,3 +25,9 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 18 | The sender addresses and subject wording of flow test emails (`HSFT_INTAKE_SENDERS`, `HSFT_INTAKE_SUBJECTS`). | Not set: only the form title is used. | Ian or Macky |
 | 19 | Scanned PDFs with no text layer. | `UNSURE`, no OCR in the pilot. | Ian |
 | 20 | Can an incomplete decision be reopened? | No: `DECIDED_INCOMPLETE` is final; a corrected form arrives as a new item. | Ian |
+| 21 | Report pressures written without a unit (for example "600"). | Not read: `UNIT_MISSING`, so the readable rule raises a blocking flag. kPa is not assumed. | Ian |
+| 22 | Which images on a real form are photos. | Images of at least 72 points a side count as photos; smaller ones (logos) are left out. Unproven until the shadow run. | Ian, Macky |
+| 23 | Layout of the sprinkler sheet readings table on real PDFs. | Read by column under the printed headings, one row per printed row number; rows with no readings are skipped. Unproven until the shadow run. | Macky (export), then Ian |
+| 24 | Should advisory items appear in the incomplete-form email? | No: the email lists blocking items only. | Ian |
+| 25 | Draft recipients (`HSFT_DRAFT_TO`), including which Stefan. | Not set: the draft says "To: to be added by Ian". The greeting uses the first names in the configured addresses. | Macky |
+| 26 | How the Pumps field is filled in on the sheet. | Yes / no, or a number of pumps (0 means none); anything else is a flag. | Ian |

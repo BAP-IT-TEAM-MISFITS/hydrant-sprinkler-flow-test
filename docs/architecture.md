@@ -25,6 +25,8 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.filing` | Filing name rule and slug, and the `FileStore` interface with `LocalFileStore`, which never overwrites and finds filed copies by sha256. |
 | `hsft.ledger` | The state machine and the JSON ledger: explicit transitions, decisions with reviewer and Sydney time, atomic save only when changed. |
 | `hsft.intake` | Step 22: classify each PDF, file flow forms, record entries, and return an `IntakeReport` (action, reason and flags per item). |
+| `hsft.extract` | `FormExtractor` interface and `PdfFormExtractor`: a filed PDF to a `FlowTest`, its flags and photo bytes. Labelled values per template, the sprinkler sheet table by column under its headings, photos rendered at 150 dpi (images under 72 pt left out), unlabelled text on the sprinkler test report kept as INFO. |
+| `hsft.drafts` | Step 24: renders the incomplete-form draft from a ledger entry and a `CheckResult`, and writes the `.eml` (`X-Unsent: 1`) and `.md` preview. No send path. |
 
 ## Data flow (current)
 
@@ -35,10 +37,9 @@ FlowTest + mappings/curves.toml -> hsft.curves -> supply curves -> hsft.verdict 
 FlowTest + photo bytes + rules/*.toml -> hsft.checks (hsft.blur, PhotoSubjectChecker) -> CheckResult
 drop folder -> DirectoryMessageSource -> PDF attachments -> hsft.pdf_text -> hsft.forms (title, header)
   -> hsft.intake -> LocalFileStore (filed copy) + Ledger (RECEIVED / FILED) -> IntakeReport
+filed PDF -> hsft.extract (PdfFormExtractor) -> FlowTest + flags + photo bytes -> hsft.checks
+ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.eml + *.md
 ```
-
-The PDF-to-`FlowTest` reading of every field is not built yet; intake reads only the title and the
-three header fields it needs for filing.
 
 ## Configuration files
 
@@ -55,6 +56,9 @@ three header fields it needs for filing.
 | `HSFT_INBOX_DIR` | `hsft.config` | Drop folder (read only) |
 | `HSFT_STORE_DIR` | `hsft.config` | Filed copies |
 | `HSFT_VAR_DIR` | `hsft.config` | JSON ledger |
+| `HSFT_OUT_DIR` | `hsft.config` | Generated output (drafts) |
+| `HSFT_DRAFT_TO` | `hsft.drafts` | Draft To addresses |
+| `HSFT_DRAFT_CC_DEFAULT` | `hsft.drafts` | Draft Cc addresses |
 | `HSFT_INTAKE_SENDERS` | `hsft.config` | Sender substrings |
 | `HSFT_INTAKE_SUBJECTS` | `hsft.config` | Subject substrings |
 

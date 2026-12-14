@@ -15,13 +15,14 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 | M1 | Domain models, unit and date parsing, sprinkler flow formula, repository guards | Done |
 | M2 | Step 27 pass or fail suggestion and the column-to-curve mapping | Done |
 | M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done |
-| M4 | Step 22 intake and filing from a drop folder, JSON ledger and state machine | Done, awaiting commit approval |
+| M4 | Step 22 intake and filing from a drop folder, JSON ledger and state machine | Done |
+| M5 | Reading the whole form PDF into a FlowTest; step 24 incomplete-form draft | Done, awaiting commit approval |
 
 ## Structure
 
 ```text
 src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject,
-            config, pdf_text, forms, messages, filing, ledger, intake
+            config, pdf_text, forms, messages, filing, ledger, intake, extract, drafts
 rules/      hydrant.toml, sprinkler.toml: completeness rules (PROPOSED_UNCONFIRMED)
 mappings/   curves.toml: which readings make which supply curve (PROPOSED_UNCONFIRMED)
 fixtures/synthetic/  text specs of synthetic forms and the synthetic mailbox (made-up values)
@@ -64,6 +65,20 @@ docs/       architecture.md
   `SITE-UNKNOWN` or `DATE-UNKNOWN` with a flag. The same bytes are never filed twice ("already
   filed as ..."); a different form under a taken name is filed as `-v2` with a flag, never
   overwritten. A second run changes nothing.
+- **Reading a form:** turns a filed PDF into a `FlowTest`. Report values are read next to their
+  printed labels; the sprinkler sheet readings table is read by column under its printed headings
+  (pressures in kPa and flow in L/M as the headings say), skipping printed rows left empty, with
+  flow from inches of mercury for a 50 mm annubar. Photos are rendered from the page; images under
+  72 points a side (logos) are left out. On the sprinkler test report, text with no label (such as
+  a technician's "PASS") is kept as an unlabelled entry and never used. A label, column or value
+  that cannot be read is a flag; nothing is guessed.
+- **Step 24 draft:** when the check suggests incomplete, writes an unsent email draft (`.eml`
+  with `X-Unsent: 1`) and a `.md` preview to `<HSFT_OUT_DIR>/drafts/`. The body starts with
+  "DRAFT - NOT SENT - needs Ian's approval", lists each blocking item once (field, what was seen,
+  rule), and says PROVISIONAL until Ian records an incomplete decision. To and Cc come from
+  `HSFT_DRAFT_TO` and `HSFT_DRAFT_CC_DEFAULT`; the CEA is given per form, otherwise the draft says
+  "Cc: CEA - to be added by Ian". The subject carries the job number, kind and date, never the
+  site. Nothing is sent.
 
 ## State machine
 
@@ -89,6 +104,9 @@ outside the repository working tree.
 | `HSFT_INBOX_DIR` | Drop folder of exported `.eml` and `.pdf` files (read only) |
 | `HSFT_STORE_DIR` | Where filed forms are copied |
 | `HSFT_VAR_DIR` | Local state: the JSON ledger |
+| `HSFT_OUT_DIR` | Generated output; drafts go to `drafts/` |
+| `HSFT_DRAFT_TO` | Comma-separated To addresses of the incomplete-form draft |
+| `HSFT_DRAFT_CC_DEFAULT` | Comma-separated Cc addresses always on the draft |
 | `HSFT_INTAKE_SENDERS` | Comma-separated substrings of the flow test sender address |
 | `HSFT_INTAKE_SUBJECTS` | Comma-separated substrings of the flow test subject |
 

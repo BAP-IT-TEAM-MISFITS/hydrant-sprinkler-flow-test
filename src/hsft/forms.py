@@ -6,6 +6,7 @@ be found is a flag, never a guessed value.
 """
 
 import re
+from collections.abc import Mapping
 from enum import StrEnum
 from typing import Final
 
@@ -104,11 +105,11 @@ def mentions_flow_test(text: str) -> bool:
     return bool(_FLOW_TEST_WORDS.search(text))
 
 
-def _normal(text: str) -> str:
+def normal_label(text: str) -> str:
     return re.sub(r"\s+", "", text).lower().removesuffix(":")
 
 
-def _label_end(words: tuple[Word, ...], start: int, label: str) -> int | None:
+def label_end(words: tuple[Word, ...], start: int, label: str) -> int | None:
     """Index after the label if the words from `start` spell it, else None."""
     joined = ""
     for index in range(start, len(words)):
@@ -130,41 +131,61 @@ class HeaderFields(Record):
     flags: tuple[Flag, ...]
 
 
+def label_not_found(field: str, label: str) -> Flag:
+    return Flag(
+        code=LABEL_NOT_FOUND,
+        severity=Severity.ADVISORY,
+        field=field,
+        observed=f"label '{label}' not found",
+        message=f"{label}: label not found on the form, so the value was not read",
+    )
+
+
 def _value_after(pdf: PdfText, label: str, stops: tuple[str, ...]) -> tuple[bool, str | None]:
     """(label found, value). The value runs to the next known label on the line."""
     for line in pdf.lines:
         for start in range(len(line.words)):
-            end = _label_end(line.words, start, label)
+            end = label_end(line.words, start, label)
             if end is None:
                 continue
             value: list[str] = []
             for index in range(end, len(line.words)):
-                if any(_label_end(line.words, index, stop) for stop in stops):
+                if any(label_end(line.words, index, stop) for stop in stops):
                     break
                 value.append(line.words[index].text)
             return True, " ".join(value) or None
     return False, None
 
 
-def read_header(pdf: PdfText, template: Template) -> HeaderFields:
-    stops = tuple(_normal(label) for label in LABELS[template])
+def line_has_label(words: tuple[Word, ...], template: Template) -> bool:
+    labels = [normal_label(label) for label in LABELS[template]]
+    return any(label_end(words, start, label) for start in range(len(words)) for label in labels)
+
+
+def read_labelled(
+    pdf: PdfText, template: Template, fields: Mapping[str, tuple[str, ...]]
+) -> tuple[dict[str, str | None], tuple[Flag, ...]]:
+    """Raw value per field; each field lists its label and any printed variants."""
+    stops = tuple(normal_label(label) for label in LABELS[template])
     values: dict[str, str | None] = {}
     flags: list[Flag] = []
-    for field, label in HEADER_LABELS[template].items():
-        found, values[field] = _value_after(pdf, _normal(label), stops)
+    for field, labels in fields.items():
+        found = False
+        for label in labels:
+            found, values[field] = _value_after(pdf, normal_label(label), stops)
+            if found:
+                break
         if not found:
-            flags.append(
-                Flag(
-                    code=LABEL_NOT_FOUND,
-                    severity=Severity.ADVISORY,
-                    field=field,
-                    observed=f"label '{label}' not found",
-                    message=f"{label}: label not found on the form, so the value was not read",
-                )
-            )
+            flags.append(label_not_found(field, labels[0]))
+    return values, tuple(flags)
+
+
+def read_header(pdf: PdfText, template: Template) -> HeaderFields:
+    fields = {field: (label,) for field, label in HEADER_LABELS[template].items()}
+    values, flags = read_labelled(pdf, template, fields)
     return HeaderFields(
         job_number=values["job_number"],
         site=values["site"],
         test_date=values["test_date"],
-        flags=tuple(flags),
+        flags=flags,
     )

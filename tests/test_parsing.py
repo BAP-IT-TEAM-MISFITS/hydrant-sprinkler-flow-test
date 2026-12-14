@@ -121,6 +121,21 @@ def test_pressure_with_pump_note_parses_and_is_detected() -> None:
     assert not mentions_with_pump(None)
 
 
+def test_flow_at_pressure_uses_header_units_when_none_written() -> None:
+    value, flags = parse_flow_at_pressure(
+        "500 @ 300", field="duty", default_flow_unit="L/M", default_pressure_unit="KPA"
+    )
+    assert (value.flow.value, value.pressure.value) == (Decimal(500), Decimal(300))
+    assert flags == ()
+
+
+def test_written_units_win_over_header_units() -> None:
+    value, _ = parse_flow_at_pressure(
+        "10 L/s @ 300 kPa", field="duty", default_flow_unit="L/M", default_pressure_unit="KPA"
+    )
+    assert value.flow.value == Decimal(600)
+
+
 @pytest.mark.parametrize(("raw", "expected"), [("-15 kPa", "-15"), ("-20", "-20")])
 def test_minus_sign_is_kept_not_dropped(raw: str, expected: str) -> None:
     value, flags = parse_measurement(raw, Quantity.PRESSURE, field="suction", default_unit="kPa")

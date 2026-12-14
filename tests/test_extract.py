@@ -1,0 +1,280 @@
+"""Reading a whole form PDF into a FlowTest. Never guess: unclear values are flags."""
+
+import hashlib
+from decimal import Decimal
+
+import pytest
+
+from hsft.blur import blur_score
+from hsft.checks import CompletenessSuggestion, check_completeness, load_rules
+from hsft.curves import load_curve_mapping, suggest_for_flow_test
+from hsft.extract import (
+    TABLE_COLUMN_NOT_FOUND,
+    TABLE_NOT_FOUND,
+    UNLABELLED_ENTRY,
+    Extraction,
+    PdfFormExtractor,
+)
+from hsft.forms import LABEL_NOT_FOUND
+from hsft.models import FormKind, Provenance, Severity, Template
+from hsft.parsing import UNIT_MISSING
+from hsft.photo_subject import StubSubjectChecker
+from hsft.verdict import Suggestion
+from tests._fixtures import form_pdf, pdf_from_rows
+from tests._scan import REPO_ROOT
+
+SHEET_COLUMNS = [
+    "Inches of mercury",
+    "Discharge KPA",
+    "Pump 1 discharge KPA",
+    "Pump 1 suction KPA",
+    "Pump 2 discharge KPA",
+    "Pump 2 suction KPA",
+    "Engine temp",
+    "Oil pressure KPA",
+    "RPM's",
+    "Flow rate L/M",
+]
+
+
+def extract(data: bytes, template: Template) -> Extraction:
+    provenance = Provenance(
+        adapter="pdf", message_id=None, sha256=hashlib.sha256(data).hexdigest(), ref="form.pdf"
+    )
+    return PdfFormExtractor().extract(data, template, provenance)
+
+
+def codes(extraction: Extraction) -> dict[str | None, set[str]]:
+    found: dict[str | None, set[str]] = {}
+    for flag in extraction.flags:
+        found.setdefault(flag.field, set()).add(flag.code)
+    return found
+
+
+@pytest.fixture(scope="module")
+def hydrant() -> Extraction:
+    return extract(form_pdf("hydrant-900101"), Template.HYDRANT_REPORT)
+
+
+@pytest.fixture(scope="module")
+def sheet() -> Extraction:
+    return extract(form_pdf("sprinkler-sheet-900101"), Template.SPRINKLER_SHEET)
+
+
+@pytest.fixture(scope="module")
+def sprinkler_test() -> Extraction:
+    return extract(form_pdf("sprinkler-test-900505"), Template.SPRINKLER_TEST)
+
+
+# --- Hydrant report -----------------------------------------------------------------------------
+
+
+def test_hydrant_header_and_people(hydrant: Extraction) -> None:
+    test = hydrant.test
+    assert (test.kind, test.template, test.job_number) == (
+        FormKind.HYDRANT,
+        Template.HYDRANT_REPORT,
+        "900101",
+    )
+    assert test.site == "12 Example Road, Sampleton"
+    assert test.test_date is not None
+    assert test.test_date.isoformat() == "2026-12-01"
+    assert test.testers == ("Tester A",)
+    assert test.provenance.ref == "form.pdf"
+
+
+def test_hydrant_readings_in_canonical_units(hydrant: Extraction) -> None:
+    report = hydrant.test.report
+    assert report is not None
+    assert hydrant.test.duty.flow.value == Decimal(600)
+    assert hydrant.test.duty.pressure.value == Decimal(250)
+    assert report.static_pressure.value == Decimal(600)
+    assert report.flowing_pressure.value == Decimal(400)
+    assert report.towns_mains_pressure.value == Decimal(450)
+    assert report.result.flow.value == Decimal(720)
+    assert report.result.raw == "12 L/s @ 400 kPa"
+    assert (report.count_on_site, report.elevation_of_highest) == ("2", "3 m")
+    assert report.most_disadvantaged_location == "North stair"
+    assert report.flow_orifice_size == "25mm"
+    assert report.with_pump is False
+
+
+def test_complete_hydrant_form_has_no_flags(hydrant: Extraction) -> None:
+    assert hydrant.flags == ()
+
+
+def test_photos_are_extracted_without_the_logo(hydrant: Extraction) -> None:
+    photos = hydrant.test.photos
+    assert [photo.index for photo in photos] == [0, 1, 2]
+    assert {photo.sha256 for photo in photos} <= set(hydrant.images)
+    scores = [blur_score(hydrant.images[photo.sha256]) for photo in photos]
+    assert scores[0] > scores[2]
+    assert scores[1] > scores[2]
+
+
+def test_extraction_is_deterministic(hydrant: Extraction) -> None:
+    again = extract(form_pdf("hydrant-900101"), Template.HYDRANT_REPORT)
+    assert again.test == hydrant.test
+
+
+def test_with_pump_is_read_from_the_pressures() -> None:
+    pdf = pdf_from_rows(
+        "REDMEN HYDRANT FLOW TESTING REPORT",
+        [
+            ["Pressure at hydrant (static)", "500 kPa"],
+            ["Pressure at hydrant (flowing)", "650 kPa with pump"],
+        ],
+    )
+    report = extract(pdf, Template.HYDRANT_REPORT).test.report
+    assert report is not None
+    assert report.with_pump is True
+
+
+def test_unclear_values_are_flagged_and_kept_raw() -> None:
+    pdf = pdf_from_rows(
+        "REDMEN HYDRANT FLOW TESTING REPORT",
+        [["Pressure at hydrant (static)", "600"], ["Result", "about 12"]],
+    )
+    extraction = extract(pdf, Template.HYDRANT_REPORT)
+    report = extraction.test.report
+    assert report is not None
+    assert (report.static_pressure.value, report.static_pressure.raw) == (None, "600")
+    found = codes(extraction)
+    assert UNIT_MISSING in found["report.static_pressure"]
+    assert found["report.result"]
+
+
+def test_missing_labels_are_flagged_and_blank() -> None:
+    extraction = extract(form_pdf("hydrant-900606"), Template.HYDRANT_REPORT)
+    report = extraction.test.report
+    assert report is not None
+    assert report.static_pressure.is_blank
+    assert LABEL_NOT_FOUND in codes(extraction)["report.static_pressure"]
+    assert all(flag.severity is Severity.ADVISORY for flag in extraction.flags)
+
+
+# --- Sprinkler Flow Testing Sheet ---------------------------------------------------------------
+
+
+def test_sheet_header(sheet: Extraction) -> None:
+    test = sheet.test
+    assert (test.template, test.job_number, test.annubar_mm, test.pumps) == (
+        Template.SPRINKLER_SHEET,
+        "900101",
+        50,
+        True,
+    )
+    assert test.report is None
+    assert test.photos == ()
+    assert test.duty.flow.value == Decimal(500)
+    assert test.duty.pressure.value == Decimal(300)
+
+
+def test_sheet_rows_skip_unfilled_printed_rows(sheet: Extraction) -> None:
+    assert [row.inches_hg for row in sheet.test.sprinkler_rows] == [1, 2, 3]
+
+
+def test_sheet_row_columns(sheet: Extraction) -> None:
+    first = sheet.test.sprinkler_rows[0]
+    assert first.discharge_kpa.value == Decimal(700)
+    assert first.pump1_discharge_kpa.value == Decimal(720)
+    assert first.pump1_suction_kpa.value == Decimal(-10)
+    assert first.pump2_discharge_kpa.is_blank
+    assert first.engine_temp.value == Decimal(80)
+    assert first.oil_pressure_kpa.value == Decimal(350)
+    assert first.rpm.value == Decimal(1500)
+    assert first.flow_rate_on_form.value == Decimal(210)
+    assert first.flow_l_per_min.value == Decimal("213.1")
+    third = sheet.test.sprinkler_rows[2]
+    assert third.pump1_discharge_kpa.is_blank
+
+
+def test_complete_sheet_has_no_flags(sheet: Extraction) -> None:
+    assert sheet.flags == ()
+
+
+def test_other_annubar_sizes_give_no_flow() -> None:
+    pdf = pdf_from_rows(
+        "Redmen Sprinkler Flow Testing Sheet",
+        [["Job #", "900111", "Annubar size", "80mm"]],
+        table={"columns": SHEET_COLUMNS, "rows": [["1", "700"]]},
+        wide=True,
+    )
+    test = extract(pdf, Template.SPRINKLER_SHEET).test
+    assert test.annubar_mm == 80
+    assert test.sprinkler_rows[0].flow_l_per_min.is_blank
+
+
+def test_missing_table_and_columns_are_flagged() -> None:
+    no_table = pdf_from_rows("Redmen Sprinkler Flow Testing Sheet", [["Job #", "900112"]])
+    assert TABLE_NOT_FOUND in codes(extract(no_table, Template.SPRINKLER_SHEET))["sprinkler_rows"]
+    partial = pdf_from_rows(
+        "Redmen Sprinkler Flow Testing Sheet",
+        [["Job #", "900113"]],
+        table={"columns": SHEET_COLUMNS[:3], "rows": [["1", "700", "720"]]},
+        wide=True,
+    )
+    extraction = extract(partial, Template.SPRINKLER_SHEET)
+    assert TABLE_COLUMN_NOT_FOUND in codes(extraction)["sprinkler_rows.pump1_suction_kpa"]
+    assert extraction.test.sprinkler_rows[0].pump1_discharge_kpa.value == Decimal(720)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("Yes", True), ("no", False), ("2", True), ("0", False), ("N", False)]
+)
+def test_pumps_values(raw: str, expected: bool) -> None:
+    pdf = pdf_from_rows("Redmen Sprinkler Flow Testing Sheet", [["Pumps", raw]])
+    assert extract(pdf, Template.SPRINKLER_SHEET).test.pumps is expected
+
+
+def test_unclear_pumps_value_is_flagged() -> None:
+    pdf = pdf_from_rows("Redmen Sprinkler Flow Testing Sheet", [["Pumps", "maybe"]])
+    extraction = extract(pdf, Template.SPRINKLER_SHEET)
+    assert extraction.test.pumps is None
+    assert codes(extraction)["pumps"]
+
+
+# --- Sprinkler test report ----------------------------------------------------------------------
+
+
+def test_sprinkler_test_keeps_the_unlabelled_pass_but_never_uses_it(
+    sprinkler_test: Extraction,
+) -> None:
+    assert sprinkler_test.test.unlabelled_entries == ("PASS",)
+    [flag] = [flag for flag in sprinkler_test.flags if flag.code == UNLABELLED_ENTRY]
+    assert (flag.severity, flag.observed) == (Severity.INFO, "PASS")
+
+
+def test_sprinkler_test_readings(sprinkler_test: Extraction) -> None:
+    report = sprinkler_test.test.report
+    assert report is not None
+    assert sprinkler_test.test.kind is FormKind.SPRINKLER
+    assert report.static_pressure.value == Decimal(500)
+    assert report.result.is_blank
+    assert UNIT_MISSING in codes(sprinkler_test)["report.flowing_pressure"]
+    assert len(sprinkler_test.test.photos) == 1
+
+
+# --- Into the checks and the verdict ------------------------------------------------------------
+
+
+def test_extracted_forms_feed_the_completeness_check(
+    hydrant: Extraction, sprinkler_test: Extraction
+) -> None:
+    hydrant_rules = load_rules(REPO_ROOT / "rules" / "hydrant.toml")
+    sprinkler_rules = load_rules(REPO_ROOT / "rules" / "sprinkler.toml")
+    complete = check_completeness(hydrant.test, hydrant_rules, hydrant.images, StubSubjectChecker())
+    assert complete.suggestion is CompletenessSuggestion.SUGGEST_COMPLETE
+    assert len(complete.photos) == 3
+    incomplete = check_completeness(
+        sprinkler_test.test, sprinkler_rules, sprinkler_test.images, StubSubjectChecker()
+    )
+    assert incomplete.suggestion is CompletenessSuggestion.SUGGEST_INCOMPLETE
+
+
+def test_extracted_sheet_feeds_the_verdict(sheet: Extraction) -> None:
+    mapping = load_curve_mapping(REPO_ROOT / "mappings" / "curves.toml")
+    result = suggest_for_flow_test(sheet.test, mapping)
+    # Demand 500 L/min; the readings reach about 369 L/min, so every tested curve stops short.
+    assert result.suggestion is Suggestion.FAIL
+    assert {"town main", "pump 1"} <= {curve.name for curve in result.curves}

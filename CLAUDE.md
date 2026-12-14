@@ -29,6 +29,8 @@ src/hsft/
   filing.py    filing name rule; FileStore interface and LocalFileStore (never overwrites)
   ledger.py    state machine and JSON ledger (Australia/Sydney times)
   intake.py    step 22: classify, file, record; returns an IntakeReport
+  extract.py   FormExtractor; PdfFormExtractor reads a filed PDF into a FlowTest, flags, photos
+  drafts.py    step 24: incomplete-form draft as an unsent .eml and a .md preview; never sends
 rules/
   hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/

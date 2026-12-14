@@ -45,6 +45,12 @@ def site_slug(site: str | None) -> str | None:
     return slug or None
 
 
+def job_token(job_number: str | None) -> str:
+    """The job number as it may appear in a file name or subject line, or JOB-UNKNOWN."""
+    job = (job_number or "").strip()
+    return job if _JOB_NUMBER.fullmatch(job) else JOB_UNKNOWN
+
+
 def filed_name(
     job_number: str | None, site: str | None, kind: FormKind, test_date: str | None
 ) -> tuple[str, tuple[Flag, ...]]:
@@ -54,7 +60,7 @@ def filed_name(
     if not job:
         job = JOB_UNKNOWN
         flags.append(_flag(JOB_NUMBER_MISSING, "job_number", "(blank)", "Job number is blank"))
-    elif not _JOB_NUMBER.fullmatch(job):
+    elif job_token(job) == JOB_UNKNOWN:
         flags.append(
             _flag(JOB_NUMBER_UNREADABLE, "job_number", job, "Job number could not be read")
         )

@@ -81,8 +81,28 @@ def parse_measurement(
     return Measurement(value=Decimal(number) * factor, unit=CANONICAL_UNIT[quantity], raw=raw), ()
 
 
-def parse_flow_at_pressure(raw: str | None, field: str) -> tuple[FlowAtPressure, Flags]:
-    """Read a "flow @ pressure" entry such as the duty or the hydrant Result."""
+def parse_number(raw: str | None, field: str) -> tuple[Measurement, Flags]:
+    """Read one plain number with no unit, such as engine temperature or RPM."""
+    if raw is None or _is_blank(raw):
+        return Measurement(), ()
+    numbers = re.findall(_NUMBER, raw)
+    if len(numbers) == 1 and re.fullmatch(rf"\s*{_NUMBER}\s*", raw):
+        return Measurement(value=Decimal(numbers[0]), raw=raw), ()
+    message = "expected one number" if numbers else "no number could be read"
+    code = AMBIGUOUS_VALUE if len(numbers) > 1 else UNPARSEABLE_VALUE
+    return Measurement(raw=raw), (_flag(code, field, raw, message, Severity.ADVISORY),)
+
+
+def parse_flow_at_pressure(
+    raw: str | None,
+    field: str,
+    default_flow_unit: str | None = None,
+    default_pressure_unit: str | None = None,
+) -> tuple[FlowAtPressure, Flags]:
+    """Read a "flow @ pressure" entry such as the duty or the hydrant Result.
+
+    Default units are the units printed in the field label, such as "(L/M @ KPA)".
+    """
     if raw is None or _is_blank(raw):
         return FlowAtPressure(), ()
     parts = _FLOW_PRESSURE_SEPARATOR.split(raw.strip(), maxsplit=1)
@@ -91,8 +111,10 @@ def parse_flow_at_pressure(raw: str | None, field: str) -> tuple[FlowAtPressure,
         return FlowAtPressure(raw=raw), (
             _flag(UNPARSEABLE_VALUE, field, raw, message, Severity.ADVISORY),
         )
-    flow, flow_flags = parse_measurement(parts[0], Quantity.FLOW, field)
-    pressure, pressure_flags = parse_measurement(parts[1], Quantity.PRESSURE, field)
+    flow, flow_flags = parse_measurement(parts[0], Quantity.FLOW, field, default_flow_unit)
+    pressure, pressure_flags = parse_measurement(
+        parts[1], Quantity.PRESSURE, field, default_pressure_unit
+    )
     return FlowAtPressure(raw=raw, flow=flow, pressure=pressure), flow_flags + pressure_flags
 
 

@@ -11,6 +11,10 @@ from hsft.models import Record
 
 # Words whose tops differ by no more than this (points) are on the same printed line.
 LINE_TOLERANCE: Final = 3.0
+# Images smaller than this (points, either side) are logos or icons, not photos.
+MIN_PHOTO_POINTS: Final = 72.0
+# Photos are rendered from the page at this resolution, so blur scores are comparable.
+PHOTO_DPI: Final = 150
 
 
 class PdfUnreadableError(ValueError):
@@ -75,3 +79,32 @@ def read_pdf_text(data: bytes) -> PdfText:
     except (PdfminerException, PDFSyntaxError, ValueError, KeyError, TypeError) as error:
         raise PdfUnreadableError("the PDF could not be read") from error
     return PdfText(lines=tuple(lines))
+
+
+def read_pdf_photos(data: bytes) -> tuple[bytes, ...]:
+    """Each photo on the pages, top to bottom and left to right, rendered as PNG bytes."""
+    photos: list[bytes] = []
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            for page in pdf.pages:
+                images = [
+                    image
+                    for image in page.images
+                    if float(image["width"]) >= MIN_PHOTO_POINTS
+                    and float(image["height"]) >= MIN_PHOTO_POINTS
+                ]
+                for image in sorted(images, key=lambda item: (item["top"], item["x0"])):
+                    x0, top, x1, bottom = page.bbox
+                    box = (
+                        max(float(image["x0"]), x0),
+                        max(float(image["top"]), top),
+                        min(float(image["x1"]), x1),
+                        min(float(image["bottom"]), bottom),
+                    )
+                    rendered = page.crop(box).to_image(resolution=PHOTO_DPI).original
+                    buffer = io.BytesIO()
+                    rendered.save(buffer, format="PNG")
+                    photos.append(buffer.getvalue())
+    except (PdfminerException, PDFSyntaxError, ValueError, KeyError, TypeError) as error:
+        raise PdfUnreadableError("the PDF could not be read") from error
+    return tuple(photos)
