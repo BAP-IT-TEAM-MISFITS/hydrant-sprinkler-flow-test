@@ -2,8 +2,8 @@
 
 ## Overview
 
-A Python library (a CLI follows in a later milestone). No frontend, no backend service, no database,
-no Redis, no Prisma, no cloud services and no deployment.
+A Python library (a CLI follows in a later milestone). No frontend, no backend service, no database
+(state is a local JSON ledger), no Redis, no Prisma, no cloud services and no deployment.
 
 ## Modules
 
@@ -18,6 +18,13 @@ no Redis, no Prisma, no cloud services and no deployment.
 | `hsft.checks` | Step 23 completeness engine. Loads `rules/*.toml` (rule kinds: required, readable, non_negative, range, flowing_not_above_static, min_photos, blur, photo_subject), runs the rules that apply to the form's template, and returns a `CheckResult`: suggestion, flags, per-rule outcome (OK, FLAGGED, NOT_APPLICABLE) and per-photo blur score and subject status. Unset thresholds give `THRESHOLD_NOT_SET`. Subject checks run last, only on photos not flagged blurry. |
 | `hsft.blur` | Photo sharpness score: variance of the 4-neighbour Laplacian of the grey-level image (Pillow, numpy). |
 | `hsft.photo_subject` | `PhotoSubjectChecker` protocol and `StubSubjectChecker`, which always answers `UNCHECKED` with no network. |
+| `hsft.config` | Reads settings from environment variable names: folders and the intake sender and subject patterns. |
+| `hsft.messages` | `MessageSource` interface and `DirectoryMessageSource`: `.eml` and `.pdf` files from a drop folder, read only, in file name order; attachments of forwarded messages included. |
+| `hsft.pdf_text` | The text layer of a PDF as lines of positioned words (pdfplumber). No OCR. |
+| `hsft.forms` | Printed form titles and field labels per template; classification words; header values (job number, site, date) read to the right of their label, up to the next known label. A label not found is a flag. |
+| `hsft.filing` | Filing name rule and slug, and the `FileStore` interface with `LocalFileStore`, which never overwrites and finds filed copies by sha256. |
+| `hsft.ledger` | The state machine and the JSON ledger: explicit transitions, decisions with reviewer and Sydney time, atomic save only when changed. |
+| `hsft.intake` | Step 22: classify each PDF, file flow forms, record entries, and return an `IntakeReport` (action, reason and flags per item). |
 
 ## Data flow (current)
 
@@ -26,7 +33,12 @@ raw form text -> hsft.parsing -> Measurement / FlowAtPressure + flags -> FlowTes
 readings row (inches of mercury, annubar size) -> hsft.flow -> flow in L/min + flags
 FlowTest + mappings/curves.toml -> hsft.curves -> supply curves -> hsft.verdict -> suggestion
 FlowTest + photo bytes + rules/*.toml -> hsft.checks (hsft.blur, PhotoSubjectChecker) -> CheckResult
+drop folder -> DirectoryMessageSource -> PDF attachments -> hsft.pdf_text -> hsft.forms (title, header)
+  -> hsft.intake -> LocalFileStore (filed copy) + Ledger (RECEIVED / FILED) -> IntakeReport
 ```
+
+The PDF-to-`FlowTest` reading of every field is not built yet; intake reads only the title and the
+three header fields it needs for filing.
 
 ## Configuration files
 
@@ -38,7 +50,15 @@ FlowTest + photo bytes + rules/*.toml -> hsft.checks (hsft.blur, PhotoSubjectChe
 
 ## Environment configuration
 
-None read yet.
+| Name | Read by | Use |
+|---|---|---|
+| `HSFT_INBOX_DIR` | `hsft.config` | Drop folder (read only) |
+| `HSFT_STORE_DIR` | `hsft.config` | Filed copies |
+| `HSFT_VAR_DIR` | `hsft.config` | JSON ledger |
+| `HSFT_INTAKE_SENDERS` | `hsft.config` | Sender substrings |
+| `HSFT_INTAKE_SUBJECTS` | `hsft.config` | Subject substrings |
+
+No values are stored in the repository; `.env.example` lists the names with empty values.
 
 ## External services
 

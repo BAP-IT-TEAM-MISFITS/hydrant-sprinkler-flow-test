@@ -1,0 +1,8 @@
+title = "REDMEN HYDRANT FLOW TESTING REPORT"
+rows = [
+    ["Date", "01-12-2026", "Time", "09:00"],
+    ["Job number", "900101"],
+    ["Site / address", "12 Example Road, Sampleton"],
+    ["Name of tester", "Tester A"],
+    ["System duty requirements (as per hydrant block plan)", "10 L/s @ 250 kPa"],
+]

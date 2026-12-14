@@ -1,0 +1,5 @@
+title = "Quotation"
+rows = [
+    ["Quote number", "Q-0001"],
+    ["Total", "$120.00"],
+]

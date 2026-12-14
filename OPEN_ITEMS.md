@@ -19,3 +19,9 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 12 | What each photo must show (photo subject). | Not set; the subject check is the stub and reports `UNCHECKED`. | Ian |
 | 13 | Numeric bounds for static and flowing pressure. | Not set: the value is reported with `THRESHOLD_NOT_SET`. | Ian |
 | 14 | Sprinkler sheet with Site left blank. | Advisory, not blocking (some sampled sheets leave it blank). | Ian |
+| 15 | One PDF carrying both a hydrant and a sprinkler title (Ian says the tests can share a form). | `UNSURE`: goes to a person, not filed. | Ian |
+| 16 | A different form with the same job, site, kind and date as one already filed (a corrected form?). | Filed as `-v2` with flag `FILED_AS_VERSION`; nothing overwritten. | Ian |
+| 17 | Where the values sit on real GoFormz PDFs. | Header values are read to the right of the label on the same line. Unproven on real forms until the shadow run; a label not found is a flag, never a guess. | Macky (export), then Ian |
+| 18 | The sender addresses and subject wording of flow test emails (`HSFT_INTAKE_SENDERS`, `HSFT_INTAKE_SUBJECTS`). | Not set: only the form title is used. | Ian or Macky |
+| 19 | Scanned PDFs with no text layer. | `UNSURE`, no OCR in the pilot. | Ian |
+| 20 | Can an incomplete decision be reopened? | No: `DECIDED_INCOMPLETE` is final; a corrected form arrives as a new item. | Ian |

@@ -14,14 +14,17 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 |---|---|---|
 | M1 | Domain models, unit and date parsing, sprinkler flow formula, repository guards | Done |
 | M2 | Step 27 pass or fail suggestion and the column-to-curve mapping | Done |
-| M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done, awaiting commit approval |
+| M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done |
+| M4 | Step 22 intake and filing from a drop folder, JSON ledger and state machine | Done, awaiting commit approval |
 
 ## Structure
 
 ```text
-src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject
+src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject,
+            config, pdf_text, forms, messages, filing, ledger, intake
 rules/      hydrant.toml, sprinkler.toml: completeness rules (PROPOSED_UNCONFIRMED)
 mappings/   curves.toml: which readings make which supply curve (PROPOSED_UNCONFIRMED)
+fixtures/synthetic/  text specs of synthetic forms and the synthetic mailbox (made-up values)
 tests/      unit tests and repository guards
 docs/       architecture.md
 ```
@@ -49,6 +52,45 @@ docs/       architecture.md
   on the Sprinkler Flow Testing Sheet (no photo section) are `NOT_APPLICABLE`. The photo subject
   check is a stub that reports `UNCHECKED` ("Gemini check disabled") and only runs on photos the
   blur check did not flag. Ian approves complete or incomplete; the check only advises.
+- **Step 22 intake and filing:** reads a local drop folder of exported `.eml` and `.pdf` files
+  (never the live inbox, and never writes to the folder). Each PDF attachment, including those in
+  forwarded messages, is classified by its printed form title as `HYDRANT`, `SPRINKLER`,
+  `NOT_A_FLOW_FORM` or `UNSURE`. The title decides; the sender and subject patterns only turn
+  "not a form" into `UNSURE`. Unsure items (no known title but a flow test mentioned, more than one
+  title, no text layer, unreadable PDF, or a flow test email without a PDF) go to a person and are
+  never filed. Flow forms are copied to the store as
+  `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's Job
+  number, Site and Date labels; a missing or unreadable value becomes `JOB-UNKNOWN`,
+  `SITE-UNKNOWN` or `DATE-UNKNOWN` with a flag. The same bytes are never filed twice ("already
+  filed as ..."); a different form under a taken name is filed as `-v2` with a flag, never
+  overwritten. A second run changes nothing.
+
+## State machine
+
+Each filed form, and each unsure item, has an entry in a local JSON ledger (`ledger.json` in
+`HSFT_VAR_DIR`, never committed), keyed by the sha256 of the PDF:
+
+```text
+RECEIVED -> FILED -> CHECKED -> DECIDED_COMPLETE   -> PREFILLED
+                             -> DECIDED_INCOMPLETE
+```
+
+Transitions are explicit and anything else raises. Only Ian's recorded decision, with his name and a
+time in Australia/Sydney, moves an entry out of `CHECKED`, and pre-fill needs a recorded complete
+decision. Unsure items stay at `RECEIVED`.
+
+## Configuration
+
+Environment variable names only, listed with empty values in `.env.example`. Folders must be
+outside the repository working tree.
+
+| Name | Use |
+|---|---|
+| `HSFT_INBOX_DIR` | Drop folder of exported `.eml` and `.pdf` files (read only) |
+| `HSFT_STORE_DIR` | Where filed forms are copied |
+| `HSFT_VAR_DIR` | Local state: the JSON ledger |
+| `HSFT_INTAKE_SENDERS` | Comma-separated substrings of the flow test sender address |
+| `HSFT_INTAKE_SUBJECTS` | Comma-separated substrings of the flow test subject |
 
 ## Rule tables
 

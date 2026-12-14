@@ -22,11 +22,19 @@ src/hsft/
   checks.py    step 23 completeness engine; rules loaded from rules/*.toml; flags only
   blur.py      photo sharpness score (variance of the Laplacian, Pillow and numpy)
   photo_subject.py  PhotoSubjectChecker protocol and the default StubSubjectChecker
+  config.py    settings from environment variable names (listed in .env.example)
+  messages.py  MessageSource interface; DirectoryMessageSource reads a drop folder, read only
+  pdf_text.py  PDF text layer as positioned lines (pdfplumber)
+  forms.py     form titles, field labels, classification, header values next to labels
+  filing.py    filing name rule; FileStore interface and LocalFileStore (never overwrites)
+  ledger.py    state machine and JSON ledger (Australia/Sydney times)
+  intake.py    step 22: classify, file, record; returns an IntakeReport
 rules/
   hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/
   curves.toml  column-to-curve mapping, PROPOSED_UNCONFIRMED until Ian confirms
 OPEN_ITEMS.md  unconfirmed assumptions and who must answer them
+fixtures/synthetic/  text specs only; tests build PDFs and .eml files from them at test time
 tests/
   conftest.py  blocks all outbound network access for every test
   _scan.py     repository scanners used by the guard tests
@@ -63,7 +71,8 @@ uv run ruff format --check
 
 ## Database and deployment
 
-None. No database, no deployment. Docker is milestone M9, after the pilot.
+No database: state is a local JSON ledger under `HSFT_VAR_DIR`. No deployment. Docker is milestone
+M9, after the pilot.
 
 ## Project decisions
 
