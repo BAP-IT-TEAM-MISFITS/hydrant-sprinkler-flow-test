@@ -1,0 +1,64 @@
+# HSFT: notes for AI assistants
+
+## Purpose
+
+Hydrant and Sprinkler Flow Testing Report for Redmen (Redadair project 2026-48). The pilot covers
+workflow v0.5-gamma steps 22 to 25: form intake and filing, completeness check, incomplete-form
+draft and graphing-sheet pre-fill, plus the step 27 pass or fail suggestion. Compute is code; the
+decision stays human. Ian (Technical Team) approves completeness and always signs the verdict.
+
+## Framework and structure
+
+Python 3.12 library, managed with uv (`pyproject.toml`, `uv.lock`). pydantic v2 for records.
+
+```text
+src/hsft/
+  models.py    domain records: Measurement, FlowAtPressure, Flag, FlowTest, SprinklerRow, ...
+  units.py     canonical units (L/min, kPa), unit spellings, presentation rounding
+  parsing.py   free-text values, day-first dates, annubar size; unclear values are flagged
+  flow.py      sprinkler flow from inches of mercury (50 mm annubar only)
+tests/
+  conftest.py  blocks all outbound network access for every test
+  _scan.py     repository scanners used by the guard tests
+```
+
+Architecture: `docs/architecture.md`.
+
+## Conventions
+
+- Values are exact `Decimal`s in canonical units with their raw text kept; round only in `present()`.
+- Never guess: a blank stays blank, an unreadable value keeps its raw text and gets a `Flag`.
+- Dates on forms are day-first (dd-mm-yyyy). Never parse month-first.
+- Rules, thresholds and mappings Ian has not confirmed are data marked `PROPOSED_UNCONFIRMED`.
+- Tests first; `mypy --strict` and ruff clean.
+
+## Run and test
+
+```powershell
+uv sync
+uv run pytest
+uv run mypy
+uv run ruff check
+uv run ruff format --check
+```
+
+## Restrictions
+
+- Nothing sends: no SMTP, Gmail, Graph, Slack or webhook code. A guard test enforces it.
+- No Simpro or Xero client, URL or ID. No production systems.
+- No secrets, API keys, Google Cloud project IDs or regions in code or config; env var names only.
+- No real client data in the repository: synthetic fixtures only, under `fixtures/synthetic/`.
+- Licensed standards (AS 2419.1, AS 1851, AS 2118): clause references only, never their text.
+- Never commit to `main`; commits, pushes and merges only with Macky's approval.
+
+## Database and deployment
+
+None. No database, no deployment. Docker is milestone M9, after the pilot.
+
+## Project decisions
+
+- Package `hsft`, distribution `hydrant-sprinkler-flow-test`, repo
+  `BAP-IT-TEAM-MISFITS/hydrant-sprinkler-flow-test` (Macky, 14 Dec 2026).
+- AI provider, when enabled: Gemini through the company Google Cloud project with Application
+  Default Credentials, behind a flag that is off by default (Macky, 14 Dec 2026).
+- Only the 50 mm annubar coefficient (213.1) is on record; other sizes give no calculated flow.

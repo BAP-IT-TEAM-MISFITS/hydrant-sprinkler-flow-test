@@ -12,7 +12,7 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 
 | Milestone | Scope | State |
 |---|---|---|
-| M1 | Domain models, unit and date parsing, sprinkler flow formula, repository guards | Done, awaiting commit approval |
+| M1 | Domain models, unit and date parsing, sprinkler flow formula, repository guards | Done |
 
 ## Structure
 
