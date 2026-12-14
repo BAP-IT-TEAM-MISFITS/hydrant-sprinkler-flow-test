@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
 
 
-class _Record(BaseModel):
+class Record(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
@@ -23,7 +23,7 @@ class Severity(StrEnum):
     INFO = "INFO"
 
 
-class Flag(_Record):
+class Flag(Record):
     """Something a person should look at. Flags never decide anything."""
 
     code: str
@@ -34,7 +34,7 @@ class Flag(_Record):
     observed: str | None = None
 
 
-class Measurement(_Record):
+class Measurement(Record):
     """A value in its canonical unit, with the raw text it came from. None means blank or unread."""
 
     value: Decimal | None = None
@@ -46,7 +46,7 @@ class Measurement(_Record):
         return self.value is None and (self.raw is None or not self.raw.strip())
 
 
-class FlowAtPressure(_Record):
+class FlowAtPressure(Record):
     """A "flow @ pressure" entry, such as the duty or the Result field."""
 
     raw: str | None = None
@@ -83,7 +83,7 @@ class Template(StrEnum):
         return self is not Template.SPRINKLER_SHEET
 
 
-class Provenance(_Record):
+class Provenance(Record):
     """Where a record came from, so every value can be traced back to its source."""
 
     adapter: str
@@ -92,13 +92,13 @@ class Provenance(_Record):
     ref: str | None
 
 
-class Photo(_Record):
+class Photo(Record):
     index: int = Field(ge=0)
     sha256: str = Field(pattern=SHA256_PATTERN)
     blur_score: float | None = None
 
 
-class ReportReadings(_Record):
+class ReportReadings(Record):
     """Duty block and results of the hydrant report and the sprinkler test report."""
 
     static_pressure: Measurement = Field(
@@ -125,7 +125,7 @@ class ReportReadings(_Record):
     flow_orifice_size: str | None = Field(default=None, description="Flow orifice size")
 
 
-class SprinklerRow(_Record):
+class SprinklerRow(Record):
     """One row of the Sprinkler Flow Testing Sheet readings table."""
 
     inches_hg: int = Field(ge=0, description="Inches of mercury (printed row number)")
@@ -155,7 +155,7 @@ class SprinklerRow(_Record):
     )
 
 
-class FlowTest(_Record):
+class FlowTest(Record):
     """One flow test form, normalised. Keyed by (job_number, kind)."""
 
     job_number: str | None = Field(default=None, description="Job number / Job #")

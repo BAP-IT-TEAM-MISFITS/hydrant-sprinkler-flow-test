@@ -17,6 +17,11 @@ src/hsft/
   units.py     canonical units (L/min, kPa), unit spellings, presentation rounding
   parsing.py   free-text values, day-first dates, annubar size; unclear values are flagged
   flow.py      sprinkler flow from inches of mercury (50 mm annubar only)
+  verdict.py   step 27 suggestion: demand against every tested supply curve, never extended
+  curves.py    supply curves from a FlowTest via mappings/curves.toml
+mappings/
+  curves.toml  column-to-curve mapping, PROPOSED_UNCONFIRMED until Ian confirms
+OPEN_ITEMS.md  unconfirmed assumptions and who must answer them
 tests/
   conftest.py  blocks all outbound network access for every test
   _scan.py     repository scanners used by the guard tests
