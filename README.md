@@ -68,12 +68,13 @@ docs/       architecture.md
   live inbox, and never writes to the folder). In the shadow run the folder holds the GoFormz PDFs
   Macky pulls by Ian's labelled job numbers; a loose PDF is read as it is. Each PDF attachment,
   including those in forwarded messages, is classified by its printed form title as `HYDRANT`,
-  `SPRINKLER`, `NOT_A_FLOW_FORM` or `UNSURE`. The title decides; the sender and subject patterns
-  only turn "not a form" into `UNSURE`. Unsure items (no known title but a flow test mentioned, more
-  than one title, no text layer, unreadable PDF, or a flow test email without a PDF) go to a person
-  and are never filed. Flow forms are copied to the store as
-  `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's Job
-  number, Site and Date labels; a missing or unreadable value becomes `JOB-UNKNOWN`,
+  `SPRINKLER`, `NOT_A_FLOW_FORM` or `UNSURE` (titles match across line breaks; the sprinkler sheet
+  title matches with or without "Redmen", which GoFormz prints only in the logo image). The title
+  decides; the sender and subject patterns only turn "not a form" into `UNSURE`. Unsure items (no
+  known title but a flow test mentioned, more than one title, no text layer, unreadable PDF, or a
+  flow test email without a PDF) go to a person and are never filed. Flow forms are copied to the
+  store as `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's
+  Job number, Site and Date labels; a missing or unreadable value becomes `JOB-UNKNOWN`,
   `SITE-UNKNOWN` or `DATE-UNKNOWN` with a flag. The same bytes are never filed twice ("already
   filed as ..."); a different form under a taken name is filed as `-v2` with a flag, never
   overwritten. A second run changes nothing.

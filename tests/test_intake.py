@@ -12,7 +12,8 @@ from hsft.forms import Classification
 from hsft.intake import FILED_AS_VERSION, Action, IntakeReport, run_intake
 from hsft.ledger import Ledger, State
 from hsft.messages import DirectoryMessageSource
-from tests._fixtures import build_mailbox
+from hsft.models import Template
+from tests._fixtures import build_mailbox, pdf_from_rows
 
 AT = datetime(2026, 12, 1, 22, 0, tzinfo=UTC)
 PATTERNS = IntakePatterns(senders=("forms@example.com",), subjects=("flow test",))
@@ -99,6 +100,27 @@ def test_first_run_classifies_files_and_skips(run: Run) -> None:
         (item.source, item.classification, item.action, item.filed_name) for item in report.items
     ]
     assert actual == EXPECTED
+
+
+def test_goformz_sheet_title_without_redmen_is_filed(tmp_path: Path) -> None:
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    rows = [["TESTING SHEET"], ["Job #", "900707"], ["Date", "05-12-2026"]]
+    (inbox / "goformz-sheet.pdf").write_bytes(pdf_from_rows("SPRINKLER FLOW", rows))
+    report = run_intake(
+        DirectoryMessageSource(inbox),
+        LocalFileStore(tmp_path / "store"),
+        Ledger(tmp_path / "var" / "ledger.json"),
+        PATTERNS,
+        at=AT,
+    )
+    [item] = report.items
+    assert (item.classification, item.template, item.action) == (
+        Classification.SPRINKLER,
+        Template.SPRINKLER_SHEET,
+        Action.FILED,
+    )
+    assert item.filed_name == "900707-SITE-UNKNOWN-sprinkler-2026-12-05.pdf"
 
 
 def test_store_holds_exactly_the_flow_forms_unchanged(run: Run) -> None:

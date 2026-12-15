@@ -30,8 +30,9 @@ TITLES: Final[dict[Template, tuple[re.Pattern[str], ...]]] = {
         re.compile(r"\bredmen\s+hydrant\s+flow\s+testing\s+report\b", re.IGNORECASE),
         re.compile(r"\bannual\s+hydrant\s+flow\s+testing\b", re.IGNORECASE),
     ),
+    # GoFormz prints this title over two lines, with "Redmen" only in the logo image.
     Template.SPRINKLER_SHEET: (
-        re.compile(r"\bredmen\s+sprinkler\s+flow\s+testing\s+sheet\b", re.IGNORECASE),
+        re.compile(r"\b(?:redmen\s+)?sprinkler\s+flow\s+testing\s+sheet\b", re.IGNORECASE),
     ),
     Template.SPRINKLER_TEST: (
         re.compile(r"\bredmen\s+sprinkler\s+flow\s+test\b", re.IGNORECASE),

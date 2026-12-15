@@ -17,17 +17,30 @@ from tests._fixtures import BROKEN_PDF, form_pdf, pdf_from_rows
         ("REDMEN SPRINKLER FLOW TEST", Template.SPRINKLER_TEST),
         ("Annual Sprinkler Flow Test", Template.SPRINKLER_TEST),
         ("redmen   sprinkler flow\ntesting sheet", Template.SPRINKLER_SHEET),
+        # GoFormz prints the sheet title over two lines; "Redmen" is only in the logo image.
+        ("SPRINKLER FLOW\nTESTING SHEET", Template.SPRINKLER_SHEET),
+        ("Sprinkler Flow Testing Sheet", Template.SPRINKLER_SHEET),
     ],
 )
 def test_known_titles(title: str, template: Template) -> None:
     assert templates_in(title) == {template}
 
 
-def test_sheet_title_is_not_read_as_the_test_title() -> None:
-    assert templates_in("Redmen Sprinkler Flow Testing Sheet") == {Template.SPRINKLER_SHEET}
+@pytest.mark.parametrize(
+    "title", ["Redmen Sprinkler Flow Testing Sheet", "SPRINKLER FLOW\nTESTING SHEET"]
+)
+def test_sheet_title_is_not_read_as_the_test_title(title: str) -> None:
+    assert templates_in(title) == {Template.SPRINKLER_SHEET}
 
 
-@pytest.mark.parametrize("text", ["Quotation", "Hydrant flow test notes", ""])
+def test_sheet_title_over_two_pdf_lines_without_redmen() -> None:
+    pdf = pdf_from_rows("SPRINKLER FLOW", [["TESTING SHEET"], ["Job #", "900707"]])
+    assert templates_in(read_pdf_text(pdf).text) == {Template.SPRINKLER_SHEET}
+
+
+@pytest.mark.parametrize(
+    "text", ["Quotation", "Hydrant flow test notes", "Sprinkler flow test notes", ""]
+)
 def test_no_known_title(text: str) -> None:
     assert templates_in(text) == set()
 
