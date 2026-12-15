@@ -44,12 +44,13 @@ docs/       architecture.md
 - **Sprinkler flow:** `213.1 x sqrt(inches of mercury)` L/min for a 50 mm annubar. Any other
   annubar size, or none, gives no flow and a blocking flag. A blank reading gives a blank flow.
 - **Step 27 suggestion:** compares the form's duty (demand point) with every supply curve that has
-  readings. PASS only when the demand is on or below every tested curve; the margin is the curve
-  pressure minus the demand pressure, and the lowest margin names the governing curve. A curve
-  that stops short of the demand flow, or starts above it, is a fail with no margin; curves are
-  never extended. No demand or no tested curve is `NO_DATA`, an automatic fail. Every output
-  carries "SUGGESTION ONLY. Ian signs the verdict." and, while the mapping is unconfirmed, says so
-  on its first line.
+  readings. PASS only when the demand is strictly below every tested curve; demand exactly on a
+  curve is a fail, flagged `BOUNDARY_EQUAL` (INFO). The margin is the curve pressure minus the
+  demand pressure, reported as headroom and never a tolerance, and the lowest margin names the
+  governing curve. A curve that stops short of the demand flow, or starts above it, is a fail
+  with no margin; curves are never extended. No demand or no tested curve is `NO_DATA`, an
+  automatic fail. Every output carries "SUGGESTION ONLY. Ian signs the verdict." and, while the
+  mapping is unconfirmed, says so on its first line.
 - **Step 23 completeness check:** runs the rules for the form's template and returns
   `SUGGEST_COMPLETE` or `SUGGEST_INCOMPLETE` (incomplete when any blocking flag is raised), every
   flag with its field, rule id and observed value, and the outcome of each rule. Checks: required

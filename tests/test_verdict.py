@@ -54,11 +54,30 @@ def test_demand_below_curve_passes_with_margin() -> None:
     assert detail.curve_pressure_kpa == Decimal(450)
 
 
-def test_demand_on_the_curve_passes_and_is_flagged() -> None:
+def test_demand_on_the_curve_fails_and_is_flagged() -> None:
     result = suggest_verdict(demand(300, 450), [CURVE_A])
-    assert result.suggestion is Suggestion.PASS
+    assert result.suggestion is Suggestion.FAIL
     assert result.margin_kpa == Decimal(0)
-    assert "BOUNDARY_EQUAL" in codes(result)
+    [flag] = [flag for flag in result.flags if flag.code == "BOUNDARY_EQUAL"]
+    assert flag.severity is Severity.INFO
+    assert "exactly on the curve" in flag.message
+    assert "fail" in flag.message
+
+
+def test_one_curve_on_the_demand_fails_even_with_another_below() -> None:
+    above = curve("C", (200, 520), (400, 480))
+    result = suggest_verdict(demand(300, 450), [above, CURVE_A])
+    assert [detail.margin_kpa for detail in result.curves] == [Decimal(50), Decimal(0)]
+    assert result.suggestion is Suggestion.FAIL
+    assert result.governing_curve == "A"
+    assert result.margin_kpa == Decimal(0)
+
+
+def test_demand_just_below_the_curve_passes() -> None:
+    result = suggest_verdict(demand(300, "449.99"), [CURVE_A])
+    assert result.suggestion is Suggestion.PASS
+    assert result.margin_kpa == Decimal("0.01")
+    assert "BOUNDARY_EQUAL" not in codes(result)
 
 
 def test_demand_above_curve_fails() -> None:
@@ -218,3 +237,19 @@ def test_properties_hold_on_random_curves(seed: int) -> None:
     widened = suggest_verdict(demand(flow, pressure), [*curves, _passing_curve(flow, pressure)])
     if base.suggestion is Suggestion.FAIL:
         assert widened.suggestion is Suggestion.FAIL
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_margin_of_zero_never_passes(seed: int) -> None:
+    rng = random.Random(seed)
+    curves = [_random_curve(rng, f"C{index}") for index in range(rng.randint(1, 3))]
+    target = rng.choice(curves)
+    first, last = target.points[0].flow_l_per_min, target.points[-1].flow_l_per_min
+    flow = Decimal(rng.randint(int(first), int(last)))
+    [on_target] = suggest_verdict(demand(flow, 0), [target]).curves
+    assert on_target.curve_pressure_kpa is not None
+    result = suggest_verdict(demand(flow, on_target.curve_pressure_kpa), curves)
+    on_curve = [detail for detail in result.curves if detail.margin_kpa == 0]
+    assert on_curve
+    assert all(detail.suggestion is Suggestion.FAIL for detail in on_curve)
+    assert result.suggestion is Suggestion.FAIL

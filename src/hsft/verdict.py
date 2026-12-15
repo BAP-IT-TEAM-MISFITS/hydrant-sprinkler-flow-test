@@ -1,4 +1,4 @@
-"""Step 27 suggestion: is the demand point on or below every tested supply curve?
+"""Step 27 suggestion: is the demand point strictly below every tested supply curve?
 
 Rule (Ian, Q4; Macky, 13 Dec 2026): the demand must sit below every supply curve tested, with no
 margin; not enough data is an automatic fail. Curve pressure between readings is linearly
@@ -16,9 +16,9 @@ from hsft.units import FLOW_UNIT, PRESSURE_UNIT, present
 
 DISCLAIMER = "SUGGESTION ONLY. Ian signs the verdict."
 
-# Smallest margin (curve pressure minus demand pressure) that still passes. Equal passes:
-# Ian says "below", the research note says "on or under" (UNVERIFIED, flagged BOUNDARY_EQUAL).
-PASS_MARGIN_MIN_KPA = Decimal(0)
+# A pass needs the margin (curve pressure minus demand pressure) strictly above 0 on every tested
+# curve. Demand exactly on a curve fails and is flagged BOUNDARY_EQUAL as INFO (Macky, 15 Dec
+# 2026). The margin is reported headroom only, never a tolerance.
 
 NO_DATA = "NO_DATA"
 BOUNDARY_EQUAL = "BOUNDARY_EQUAL"
@@ -129,14 +129,13 @@ def _assess(curve: SupplyCurve, demand_flow: Decimal, demand_pressure: Decimal) 
 
     curve_pressure = _pressure_at(points, demand_flow)
     margin = curve_pressure - demand_pressure
-    if margin == PASS_MARGIN_MIN_KPA:
-        flags.append(
-            _flag(BOUNDARY_EQUAL, Severity.ADVISORY, curve.name, "demand sits exactly on the curve")
-        )
+    if margin == 0:
+        message = "demand sits exactly on the curve, which is a fail"
+        flags.append(_flag(BOUNDARY_EQUAL, Severity.INFO, curve.name, message))
     return CurveAssessment(
         name=curve.name,
         is_pump=curve.is_pump,
-        suggestion=Suggestion.PASS if margin >= PASS_MARGIN_MIN_KPA else Suggestion.FAIL,
+        suggestion=Suggestion.PASS if margin > 0 else Suggestion.FAIL,
         curve_pressure_kpa=curve_pressure,
         margin_kpa=margin,
         flags=tuple(flags),
