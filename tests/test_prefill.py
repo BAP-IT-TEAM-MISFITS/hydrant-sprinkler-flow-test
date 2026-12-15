@@ -284,12 +284,20 @@ def test_hydrant_payload(tmp_path: Path, mapping: PrefillMapping, hydrant: Extra
         ("0", "", "600", "", "", "", "", ""),
         ("12", "", "400", "", "", "", "", ""),
     )
-    point_a = payload.demand[0]
+    point_a, point_b = payload.demand
     assert (point_a.cells, point_a.flow, point_a.pressure, point_a.flow_unit) == (
         "M11:N11",
         "10",
         "250",
         "L/s",
+    )
+    # Ian's workbook for job 449466 has Demand Pt B beside Pt A, at O11:P11. Its value is not on
+    # the form (OPEN_ITEMS 38), so it stays blank.
+    assert (point_b.point, point_b.cells, point_b.flow, point_b.pressure) == (
+        "Demand Pt B",
+        "O11:P11",
+        "",
+        "",
     )
     assert payload.flags == ()
     leftovers = {item.field: item.value for item in payload.not_in_sheet}

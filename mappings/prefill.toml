@@ -77,7 +77,9 @@ rows = [
     { label = "Static", cells = { E = "zero_flow", G = "report.static_pressure" }, pump_cells = { E = "zero_flow", I = "report.static_pressure" } },
     { label = "Flow", cells = { E = "report.result.flow", G = "report.result.pressure" }, pump_cells = { E = "report.result.flow", I = "report.result.pressure" } },
 ]
+# Ian's workbook for job 449466 has the second demand point beside the first, at O11:P11. Its
+# value is not on the form (OPEN_ITEMS 38), so it is left blank.
 demand = [
     { point = "Demand Pt A", cells = "M11:N11", source = "duty" },
-    { point = "Demand Pt B", cells = "M12:N12" },
+    { point = "Demand Pt B", cells = "O11:P11" },
 ]
