@@ -151,6 +151,17 @@ def label_not_found(field: str, label: str) -> Flag:
     )
 
 
+def find_label(pdf: PdfText, label: str) -> tuple[int, int, int] | None:
+    """(line index, first word, index after the label) where the label is first printed."""
+    key = normal_label(label)
+    for at, line in enumerate(pdf.lines):
+        for start in range(len(line.words)):
+            end = label_end(line.words, start, key)
+            if end is not None:
+                return at, start, end
+    return None
+
+
 def _next_label_x(words: tuple[Word, ...], end: int, stops: tuple[str, ...]) -> float:
     """Where the next known label on the line starts, or infinity."""
     for index in range(end, len(words)):

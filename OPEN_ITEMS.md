@@ -30,7 +30,7 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 23 | Layout of the sprinkler sheet readings table on real PDFs. | Read by column under the printed headings, one row per printed row number; rows with no readings are skipped. Unproven until the shadow run. | Macky (GoFormz PDFs pulled by Ian's labelled job numbers), then Ian |
 | 24 | Should advisory items appear in the incomplete-form email? | No: the email lists blocking items only. | Ian |
 | 25 | Draft recipients (`HSFT_DRAFT_TO`), including which Stefan. | Not set: the draft says "To: to be added by Ian". The greeting uses the first names in the configured addresses. | Macky |
-| 26 | How the Pumps field is filled in on the sheet. | Yes / no, or a number of pumps (0 means none); anything else is a flag. | Ian |
+| 26 | How the Pumps field is filled in on the sheet. | Written: yes / no, or a number of pumps (0 means none); anything else is a flag. GoFormz: the tick box right of the printed YES or NO under the label (checked on job 449466, 15 Dec 2026); no box ticked is blank, both ticked is a flag. | Ian |
 | 27 | Pre-fill layout (`mappings/prefill.toml`). | Taken from the header cells of Ian's sample workbooks: sprinkler readings at A16:H, hydrant Static and Flow rows at E11:L12, demand points at J16:K17 and M11:N12. | Ian |
 | 28 | Sprinkler sheet column B (flow) is a formula in Ian's workbook. | The paste block includes the calculated flow (same formula, 2 decimals), which replaces the formula if pasted over it. | Ian |
 | 29 | Which pressure goes in the hydrant Flow row. | The Result pressure, as in the curve; the flowing pressure is listed in `not_in_sheet`. | Ian |

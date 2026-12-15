@@ -159,15 +159,25 @@ VALUE_FONT = "Helvetica"
 Placed = tuple[float, float, str, str, float]
 
 
-def placed_pdf(pages: list[list[Placed]]) -> bytes:
+# (x, top, side, ticked): a tick box, ticked with a cross of two strokes as GoFormz draws it.
+TickBox = tuple[float, float, float, bool]
+
+
+def placed_pdf(pages: list[list[Placed]], boxes: list[TickBox] | None = None) -> bytes:
     """Text at exact positions, to copy a GoFormz layout: printed labels in one font, filled-in
-    values in another, values beside, above or below their labels."""
+    values in another, values beside, above or below their labels. Tick boxes go on page 1."""
     buffer = io.BytesIO()
     page = canvas.Canvas(buffer, pagesize=A4, invariant=1)
-    for items in pages:
+    for number, items in enumerate(pages):
         for x, top, text, font, size in items:
             page.setFont(font, size)
             page.drawString(x, A4[1] - top - size * 0.8, text)
+        for x, top, side, ticked in (boxes or []) if number == 0 else []:
+            bottom = A4[1] - top - side
+            page.rect(x, bottom, side, side, stroke=1, fill=0)
+            if ticked:
+                page.line(x + 0.3, bottom + 0.7, x + side - 1.6, bottom + side - 1.2)
+                page.line(x + 0.3, bottom + side - 1.2, x + side - 1.6, bottom + 0.7)
         page.showPage()
     page.save()
     return buffer.getvalue()

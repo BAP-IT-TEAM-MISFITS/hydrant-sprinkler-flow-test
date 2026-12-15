@@ -17,6 +17,12 @@ OVERLAP_TOLERANCE: Final = 0.1
 MIN_PHOTO_POINTS: Final = 72.0
 # Photos are rendered from the page at this resolution, so blur scores are comparable.
 PHOTO_DPI: Final = 150
+# A tick box is a square outline with sides in this range (points).
+BOX_SIDES: Final = (6.0, 30.0)
+BOX_SQUARENESS: Final = 3.0
+# A stroke inside a box (within this margin) spanning at least this share of it is a tick.
+TICK_MARGIN: Final = 1.0
+TICK_SPAN: Final = 0.5
 
 
 class PdfUnreadableError(ValueError):
@@ -40,8 +46,20 @@ class TextLine(Record):
         return " ".join(word.text for word in self.words)
 
 
+class Box(Record):
+    """A small square outline on the page, such as a YES or NO tick box."""
+
+    page: int
+    x0: float
+    x1: float
+    top: float
+    bottom: float
+    ticked: bool
+
+
 class PdfText(Record):
     lines: tuple[TextLine, ...]
+    boxes: tuple[Box, ...] = ()
 
     @property
     def text(self) -> str:
@@ -109,17 +127,52 @@ def _words(page: Any) -> list[dict[str, Any]]:
     return words
 
 
+def _is_tick(stroke: dict[str, Any], box: dict[str, Any]) -> bool:
+    width, height = float(box["width"]), float(box["height"])
+    return (
+        float(stroke["x0"]) >= float(box["x0"]) - TICK_MARGIN
+        and float(stroke["x1"]) <= float(box["x1"]) + TICK_MARGIN
+        and float(stroke["top"]) >= float(box["top"]) - TICK_MARGIN
+        and float(stroke["bottom"]) <= float(box["bottom"]) + TICK_MARGIN
+        and (
+            float(stroke["width"]) >= TICK_SPAN * width
+            or float(stroke["height"]) >= TICK_SPAN * height
+        )
+    )
+
+
+def _boxes(page_number: int, page: Any) -> list[Box]:
+    """Tick boxes: small square outlines. Ticked when a drawn stroke (a cross or a check mark)
+    sits inside the box and spans at least half of it."""
+    low, high = BOX_SIDES
+    strokes = [*page.lines, *page.curves]
+    return [
+        Box(
+            page=page_number,
+            x0=float(rect["x0"]),
+            x1=float(rect["x1"]),
+            top=float(rect["top"]),
+            bottom=float(rect["bottom"]),
+            ticked=any(_is_tick(stroke, rect) for stroke in strokes),
+        )
+        for rect in sorted(page.rects, key=lambda item: (float(item["top"]), float(item["x0"])))
+        if low <= float(rect["width"]) <= high
+        and low <= float(rect["height"]) <= high
+        and abs(float(rect["width"]) - float(rect["height"])) <= BOX_SQUARENESS
+    ]
+
+
 def read_pdf_text(data: bytes) -> PdfText:
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
-            lines = [
-                line
-                for number, page in enumerate(pdf.pages, start=1)
-                for line in _lines(number, _words(page))
-            ]
+            lines: list[TextLine] = []
+            boxes: list[Box] = []
+            for number, page in enumerate(pdf.pages, start=1):
+                lines.extend(_lines(number, _words(page)))
+                boxes.extend(_boxes(number, page))
     except (PdfminerException, PDFSyntaxError, ValueError, KeyError, TypeError) as error:
         raise PdfUnreadableError("the PDF could not be read") from error
-    return PdfText(lines=tuple(lines))
+    return PdfText(lines=tuple(lines), boxes=tuple(boxes))
 
 
 def read_pdf_photos(data: bytes) -> tuple[bytes, ...]:

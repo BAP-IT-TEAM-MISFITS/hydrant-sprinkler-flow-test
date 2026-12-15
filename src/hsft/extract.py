@@ -12,9 +12,11 @@ from typing import Final, Literal, Protocol
 
 from hsft.flow import sprinkler_flow
 from hsft.forms import (
+    BELOW_DISTANCE,
     EDGE_TOLERANCE,
     LABEL_NOT_FOUND,
     WRAP_DISTANCE,
+    find_label,
     label_end,
     line_has_label,
     normal_label,
@@ -35,6 +37,7 @@ from hsft.models import (
     Template,
 )
 from hsft.parsing import (
+    AMBIGUOUS_VALUE,
     UNPARSEABLE_VALUE,
     mentions_with_pump,
     parse_annubar_mm,
@@ -43,7 +46,7 @@ from hsft.parsing import (
     parse_measurement,
     parse_number,
 )
-from hsft.pdf_text import PdfText, TextLine, Word, read_pdf_photos, read_pdf_text
+from hsft.pdf_text import Box, PdfText, TextLine, Word, read_pdf_photos, read_pdf_text
 from hsft.units import Quantity
 
 TABLE_NOT_FOUND = "TABLE_NOT_FOUND"
@@ -54,6 +57,9 @@ ROWS = "sprinkler_rows"
 INCHES_COLUMN: Final = "Inches of mercury"
 # The large printed units between the sheet's two duty boxes.
 DUTY_UNITS: Final = "L/M @ KPA"
+# The sheet's printed Pumps options; each has its tick box just to its right.
+PUMP_OPTIONS: Final = {"yes": True, "no": False}
+OPTION_BOX_GAP: Final = 20.0
 # Words may start a little left of the printed column heading.
 COLUMN_TOLERANCE: Final = 2.0
 _ROW_NUMBER = re.compile(r"^\d{1,2}$")
@@ -131,6 +137,48 @@ def _parse_pumps(raw: str | None) -> tuple[bool | None, tuple[Flag, ...]]:
         return int(text) > 0, ()
     message = "expected yes, no or a number of pumps"
     return None, (_flag(UNPARSEABLE_VALUE, "pumps", raw, message, Severity.ADVISORY),)
+
+
+def _option_box(pdf: PdfText, line: TextLine, word: Word) -> Box | None:
+    """The tick box just to the right of a printed option, level with it."""
+    return next(
+        (
+            box
+            for box in pdf.boxes
+            if box.page == line.page
+            and box.top <= line.top <= box.bottom
+            and 0 <= box.x0 - word.x1 <= OPTION_BOX_GAP
+        ),
+        None,
+    )
+
+
+def _pumps_from_boxes(pdf: PdfText) -> tuple[bool | None, tuple[Flag, ...]] | None:
+    """Pumps as GoFormz prints it: YES and NO under the Pumps label, each with a tick box. None
+    when the form has no such boxes. No box ticked is blank; both ticked is flagged."""
+    found = find_label(pdf, "Pumps")
+    if found is None:
+        return None
+    at, start, _ = found
+    label = pdf.lines[at]
+    column = label.words[start].x0 - EDGE_TOLERANCE
+    ticked: dict[bool, bool] = {}
+    for line in pdf.lines[at:]:
+        if line.page != label.page or line.top - label.top > BELOW_DISTANCE:
+            break
+        for word in line.words:
+            option = PUMP_OPTIONS.get(word.text.lower())
+            if option is not None and word.x0 >= column:
+                box = _option_box(pdf, line, word)
+                if box is not None:
+                    ticked[option] = box.ticked
+    if not ticked:
+        return None
+    chosen = [option for option, tick in ticked.items() if tick]
+    if len(chosen) > 1:
+        message = "both YES and NO are ticked"
+        return None, (_flag(AMBIGUOUS_VALUE, "pumps", "YES and NO", message, Severity.ADVISORY),)
+    return (chosen[0] if chosen else None), ()
 
 
 def _text(value: str | None) -> str | None:
@@ -329,6 +377,8 @@ class PdfFormExtractor:
         if sheet:
             annubar, annubar_flags = parse_annubar_mm(raw["annubar_mm"], "annubar_mm")
             pumps, pump_flags = _parse_pumps(raw["pumps"])
+            if raw["pumps"] is None and (ticked := _pumps_from_boxes(pdf)) is not None:
+                pumps, pump_flags = ticked
             rows, table_flags = _read_table(pdf, annubar)
             flags.extend((*annubar_flags, *pump_flags, *table_flags))
             test = FlowTest.model_validate(

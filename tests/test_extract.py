@@ -370,6 +370,43 @@ def test_sheet_duty_with_both_boxes_blank_is_required_blank() -> None:
     assert ("REQUIRED_BLANK", "duty") in sheet_check_codes(extraction)
 
 
+GOFORMZ_PUMPS = [
+    printed(354, 147, "PUMPS"),
+    printed(420, 154.5, "YES", size=10),
+    printed(505, 154.5, "NO", size=10),
+]
+YES_BOX, NO_BOX = (449.0, 148.0, 18.0), (527.5, 148.0, 18.0)
+
+
+def pumps_ticked(yes: bool, no: bool) -> Extraction:
+    boxes = [(*YES_BOX, yes), (*NO_BOX, no)]
+    return extract(placed_pdf([GOFORMZ_PUMPS], boxes), Template.SPRINKLER_SHEET)
+
+
+def test_tick_boxes_are_found_with_their_tick() -> None:
+    boxes = read_pdf_text(placed_pdf([GOFORMZ_PUMPS], [(*YES_BOX, True), (*NO_BOX, False)])).boxes
+    assert [(round(box.x0), box.ticked) for box in boxes] == [(449, True), (528, False)]
+
+
+@pytest.mark.parametrize(("yes", "no", "expected"), [(True, False, True), (False, True, False)])
+def test_pumps_from_the_ticked_box(yes: bool, no: bool, expected: bool) -> None:
+    extraction = pumps_ticked(yes, no)
+    assert extraction.test.pumps is expected
+    assert "pumps" not in codes(extraction)
+
+
+def test_pumps_with_no_box_ticked_stays_blank() -> None:
+    extraction = pumps_ticked(False, False)
+    assert extraction.test.pumps is None
+    assert ("REQUIRED_BLANK", "pumps") in sheet_check_codes(extraction)
+
+
+def test_pumps_with_both_boxes_ticked_is_flagged_not_guessed() -> None:
+    extraction = pumps_ticked(True, True)
+    assert extraction.test.pumps is None
+    assert codes(extraction)["pumps"] == {"AMBIGUOUS_VALUE"}
+
+
 def test_header_below_label_is_read_for_filing() -> None:
     text = read_pdf_text(placed_pdf([GOFORMZ_SHEET_HEADER]))
     header = read_header(text, Template.SPRINKLER_SHEET)
