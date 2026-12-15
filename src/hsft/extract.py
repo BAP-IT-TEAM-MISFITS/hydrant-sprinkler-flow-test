@@ -17,6 +17,7 @@ from hsft.forms import (
     LABEL_NOT_FOUND,
     WRAP_DISTANCE,
     find_label,
+    job_from_form_name,
     label_end,
     line_has_label,
     normal_label,
@@ -131,7 +132,9 @@ class Extraction(Record):
 
 
 class FormExtractor(Protocol):
-    def extract(self, data: bytes, template: Template, provenance: Provenance) -> Extraction: ...
+    def extract(
+        self, data: bytes, template: Template, provenance: Provenance, form_name: str | None = None
+    ) -> Extraction: ...
 
 
 def _flag(code: str, field: str, observed: str, message: str, severity: Severity) -> Flag:
@@ -434,9 +437,12 @@ def _boxed_duty(
 
 
 class PdfFormExtractor:
-    """Text-layer PDFs (pdfplumber). No OCR: a scanned form has no values to read."""
+    """Text-layer PDFs (pdfplumber). No OCR: a scanned form has no values to read. form_name is
+    the form's original file name (GoFormz names start with the job number, decision D38)."""
 
-    def extract(self, data: bytes, template: Template, provenance: Provenance) -> Extraction:
+    def extract(
+        self, data: bytes, template: Template, provenance: Provenance, form_name: str | None = None
+    ) -> Extraction:
         pdf = read_pdf_text(data)
         sheet = template is Template.SPRINKLER_SHEET
         fields = SHEET_FIELDS if sheet else _report_fields(template.kind.value)
@@ -454,9 +460,11 @@ class PdfFormExtractor:
             duty, duty_flags = _boxed_duty(*boxes)
             flags = [flag for flag in flags if (flag.code, flag.field) != (LABEL_NOT_FOUND, "duty")]
         flags.extend(duty_flags)
+        job_number, job_flags = job_from_form_name(template, _text(raw["job_number"]), form_name)
+        flags.extend(job_flags)
 
         common = {
-            "job_number": _text(raw["job_number"]),
+            "job_number": job_number,
             "kind": template.kind,
             "template": template,
             "test_date": test_date,

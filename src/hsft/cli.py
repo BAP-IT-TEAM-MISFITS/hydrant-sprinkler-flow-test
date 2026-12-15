@@ -121,7 +121,7 @@ def _extract(entry: LedgerEntry) -> Extraction:
     provenance = Provenance(
         adapter="pdf", message_id=entry.message_id, sha256=entry.sha256, ref=entry.filed_name
     )
-    return PdfFormExtractor().extract(data, entry.template, provenance)
+    return PdfFormExtractor().extract(data, entry.template, provenance, form_name=entry.attachment)
 
 
 def _rules(template: Template) -> RuleSet:

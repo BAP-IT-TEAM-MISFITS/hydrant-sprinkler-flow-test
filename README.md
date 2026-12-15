@@ -78,11 +78,13 @@ docs/       architecture.md
   decides; the sender and subject patterns only turn "not a form" into `UNSURE`. Unsure items (no
   known title but a flow test mentioned, more than one title, no text layer, unreadable PDF, or a
   flow test email without a PDF) go to a person and are never filed. Flow forms are copied to the
-  store as `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's
-  Job number, Site and Date labels; a missing or unreadable value becomes `JOB-UNKNOWN`,
-  `SITE-UNKNOWN` or `DATE-UNKNOWN` with a flag. The same bytes are never filed twice ("already
-  filed as ..."); a different form under a taken name is filed as `-v2` with a flag, never
-  overwritten. A second run changes nothing.
+  store as `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's Job
+  number, Site and Date labels. When a hydrant report's job number is blank, the job number at the
+  start of its GoFormz form name ("900808 - REDMEN HYDRANT ...") is used with the advisory flag
+  `JOB_FROM_FORM_NAME` ("job number taken from form name"); it never blocks (decision D38).
+  Otherwise a missing or unreadable value becomes `JOB-UNKNOWN`, `SITE-UNKNOWN` or `DATE-UNKNOWN`
+  with a flag. The same bytes are never filed twice ("already filed as ..."); a different form under
+  a taken name is filed as `-v2` with a flag, never overwritten. A second run changes nothing.
 - **Reading a form:** turns a filed PDF into a `FlowTest`. Report values are read next to their
   printed labels (including the GoFormz wordings: the duty label without brackets and "DISADVANTAGE"
   for "disadvantaged") or, on GoFormz layouts, in another font just above and below the label line

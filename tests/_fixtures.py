@@ -183,6 +183,18 @@ def placed_pdf(pages: list[list[Placed]], boxes: list[TickBox] | None = None) ->
     return buffer.getvalue()
 
 
+# A GoFormz form name starts with the job number (decision D38). Made-up job and site.
+GOFORMZ_HYDRANT_NAME = (
+    "900808 - REDMEN HYDRANT FLOW TESTING REPORT- Example Site Ryan - 01-12-2026.pdf"
+)
+
+
+def blank_job_hydrant_pdf() -> bytes:
+    """A hydrant report whose job number field is printed but left blank."""
+    rows = [["Job number", ""], ["Site / address", "12 Example Road"], ["Date", "01-12-2026"]]
+    return pdf_from_rows("REDMEN HYDRANT FLOW TESTING REPORT", rows)
+
+
 # (x, top, side, seed): a square noise image; the same seed is the same image.
 PlacedImage = tuple[float, float, float, int]
 

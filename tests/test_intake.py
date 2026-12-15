@@ -8,12 +8,17 @@ import pytest
 
 from hsft.config import IntakePatterns
 from hsft.filing import DATE_MISSING, SITE_MISSING, LocalFileStore
-from hsft.forms import Classification
+from hsft.forms import JOB_FROM_FORM_NAME, Classification
 from hsft.intake import FILED_AS_VERSION, Action, IntakeReport, run_intake
 from hsft.ledger import Ledger, State
 from hsft.messages import DirectoryMessageSource
 from hsft.models import Template
-from tests._fixtures import build_mailbox, pdf_from_rows
+from tests._fixtures import (
+    GOFORMZ_HYDRANT_NAME,
+    blank_job_hydrant_pdf,
+    build_mailbox,
+    pdf_from_rows,
+)
 
 AT = datetime(2026, 12, 1, 22, 0, tzinfo=UTC)
 PATTERNS = IntakePatterns(senders=("forms@example.com",), subjects=("flow test",))
@@ -121,6 +126,21 @@ def test_goformz_sheet_title_without_redmen_is_filed(tmp_path: Path) -> None:
         Action.FILED,
     )
     assert item.filed_name == "900707-SITE-UNKNOWN-sprinkler-2026-12-05.pdf"
+
+
+def test_blank_hydrant_job_number_is_filed_from_the_form_name(tmp_path: Path) -> None:
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / GOFORMZ_HYDRANT_NAME).write_bytes(blank_job_hydrant_pdf())
+    ledger = Ledger(tmp_path / "var" / "ledger.json")
+    report = run_intake(
+        DirectoryMessageSource(inbox), LocalFileStore(tmp_path / "store"), ledger, PATTERNS, at=AT
+    )
+    [item] = report.items
+    assert item.filed_name == "900808-12-example-road-hydrant-2026-12-01.pdf"
+    assert [flag.code for flag in item.flags if flag.field == "job_number"] == [JOB_FROM_FORM_NAME]
+    [entry] = ledger.entries()
+    assert entry.job_number == "900808"
 
 
 def test_store_holds_exactly_the_flow_forms_unchanged(run: Run) -> None:

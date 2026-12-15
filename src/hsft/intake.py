@@ -11,7 +11,14 @@ from typing import Final
 
 from hsft.config import IntakePatterns
 from hsft.filing import FileStore, filed_name, versioned
-from hsft.forms import Classification, HeaderFields, mentions_flow_test, read_header, templates_in
+from hsft.forms import (
+    Classification,
+    HeaderFields,
+    job_from_form_name,
+    mentions_flow_test,
+    read_header,
+    templates_in,
+)
 from hsft.ledger import Ledger, State
 from hsft.messages import Attachment, Message, MessageSource, UnreadableItem
 from hsft.models import Flag, Record, Severity, Template
@@ -168,6 +175,11 @@ class _Intake:
         self, message: Message, attachment: Attachment, classification: Classification, form: _Form
     ) -> IntakeItem:
         header = read_header(form.text, form.template)
+        job, job_flags = job_from_form_name(form.template, header.job_number, attachment.name)
+        if job_flags:
+            header = header.model_copy(
+                update={"job_number": job, "flags": header.flags + job_flags}
+            )
         existing = self.store.find(attachment.sha256)
         flags: tuple[Flag, ...] = ()
         if existing is not None:

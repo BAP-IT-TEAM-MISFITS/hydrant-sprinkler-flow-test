@@ -17,6 +17,9 @@ from hsft.models import Flag, Record, Severity, Template
 from hsft.pdf_text import PdfText, TextLine, Word
 
 LABEL_NOT_FOUND = "LABEL_NOT_FOUND"
+JOB_FROM_FORM_NAME = "JOB_FROM_FORM_NAME"
+# A GoFormz form name starts with the job number and " - " ("900808 - REDMEN HYDRANT ...").
+_FORM_NAME_JOB = re.compile(r"^\s*(\d{5,})\s+-\s")
 # A wrapped value's lines lie within this distance (points) of the label line.
 WRAP_DISTANCE: Final = 8.0
 # A value under its label lies within this distance (points) below the label line.
@@ -249,6 +252,27 @@ def read_labelled(
         if not found:
             flags.append(label_not_found(field, labels[0]))
     return values, tuple(flags)
+
+
+def job_from_form_name(
+    template: Template, job_number: str | None, form_name: str | None
+) -> tuple[str | None, tuple[Flag, ...]]:
+    """Decision D38 (Macky, 15 Dec 2026): when the hydrant report's job number field is blank,
+    the job number at the start of its GoFormz form name, with a visible advisory flag. It never
+    blocks. Any other form, a filled field or a name not starting that way: unchanged."""
+    if job_number or template is not Template.HYDRANT_REPORT or form_name is None:
+        return job_number, ()
+    match = _FORM_NAME_JOB.match(form_name)
+    if match is None:
+        return job_number, ()
+    flag = Flag(
+        code=JOB_FROM_FORM_NAME,
+        severity=Severity.ADVISORY,
+        field="job_number",
+        observed=form_name,
+        message="job number taken from form name",
+    )
+    return match.group(1), (flag,)
 
 
 def read_header(pdf: PdfText, template: Template) -> HeaderFields:

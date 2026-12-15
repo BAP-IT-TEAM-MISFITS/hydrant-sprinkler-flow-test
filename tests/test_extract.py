@@ -22,13 +22,22 @@ from hsft.flow import (
     ANNUBAR_SIZE_MISSING,
     UNSUPPORTED_ANNUBAR_SIZE,
 )
-from hsft.forms import LABEL_NOT_FOUND, read_header
+from hsft.forms import JOB_FROM_FORM_NAME, LABEL_NOT_FOUND, read_header
 from hsft.models import FormKind, Provenance, Severity, Template
 from hsft.parsing import UNIT_MISSING
 from hsft.pdf_text import read_pdf_photos, read_pdf_text
 from hsft.photo_subject import StubSubjectChecker
 from hsft.verdict import Suggestion
-from tests._fixtures import filled, form_pdf, images_pdf, pdf_from_rows, placed_pdf, printed
+from tests._fixtures import (
+    GOFORMZ_HYDRANT_NAME,
+    blank_job_hydrant_pdf,
+    filled,
+    form_pdf,
+    images_pdf,
+    pdf_from_rows,
+    placed_pdf,
+    printed,
+)
 from tests._scan import REPO_ROOT
 
 SHEET_COLUMNS = [
@@ -180,6 +189,25 @@ def test_goformz_hydrant_label_wording() -> None:
     found = codes(extraction)
     assert "duty" not in found
     assert "report.most_disadvantaged_location" not in found
+
+
+def test_blank_hydrant_job_number_is_read_from_the_form_name_and_does_not_block() -> None:
+    data = blank_job_hydrant_pdf()
+    provenance = Provenance(adapter="pdf", message_id=None, sha256="0" * 64, ref="form.pdf")
+    extraction = PdfFormExtractor().extract(
+        data, Template.HYDRANT_REPORT, provenance, form_name=GOFORMZ_HYDRANT_NAME
+    )
+    assert extraction.test.job_number == "900808"
+    assert codes(extraction)["job_number"] == {JOB_FROM_FORM_NAME}
+    rules = load_rules(REPO_ROOT / "rules" / "hydrant.toml")
+    result = check_completeness(extraction.test, rules, extraction.images, StubSubjectChecker())
+    assert "job_number" not in {flag.field for flag in result.flags}
+
+
+def test_without_a_form_name_a_blank_job_number_stays_blank() -> None:
+    extraction = extract(blank_job_hydrant_pdf(), Template.HYDRANT_REPORT)
+    assert extraction.test.job_number is None
+    assert JOB_FROM_FORM_NAME not in codes(extraction).get("job_number", set())
 
 
 def test_unclear_values_are_flagged_and_kept_raw() -> None:

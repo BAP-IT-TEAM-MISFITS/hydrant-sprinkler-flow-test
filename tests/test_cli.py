@@ -13,7 +13,7 @@ from hsft.cli import app
 from hsft.ledger import Ledger, State
 from hsft.shadow import COLUMNS
 from tests import _scan
-from tests._fixtures import build_mailbox
+from tests._fixtures import GOFORMZ_HYDRANT_NAME, blank_job_hydrant_pdf, build_mailbox
 
 SHEET = "900101-12-example-road-sampleton-sprinkler-2026-12-01.pdf"
 SPRINKLER_TEST = "900505-unit-4-7-sample-lane-exampleton-sprinkler-2026-12-03.pdf"
@@ -155,6 +155,14 @@ def test_check_again_shows_the_result_without_moving_state(hsft: Hsft) -> None:
     output = hsft.ok("check", HYDRANT)
     assert "Suggestion: SUGGEST_COMPLETE" in output
     assert hsft.state(HYDRANT) is State.CHECKED
+
+
+def test_job_number_from_the_form_name_is_flagged_not_blocking(hsft: Hsft) -> None:
+    (hsft.inbox / GOFORMZ_HYDRANT_NAME).write_bytes(blank_job_hydrant_pdf())
+    assert "[ADVISORY] JOB_FROM_FORM_NAME" in hsft.ok("intake")
+    output = hsft.ok("check", "900808-12-example-road-hydrant-2026-12-01.pdf")
+    assert "JOB_FROM_FORM_NAME job_number: job number taken from form name" in output
+    assert "REQUIRED_BLANK job_number" not in output
 
 
 def test_check_by_sha_prefix(hsft: Hsft) -> None:

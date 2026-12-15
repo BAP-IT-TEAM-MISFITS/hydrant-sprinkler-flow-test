@@ -2,8 +2,15 @@
 
 import pytest
 
-from hsft.forms import LABEL_NOT_FOUND, mentions_flow_test, read_header, templates_in
-from hsft.models import Template
+from hsft.forms import (
+    JOB_FROM_FORM_NAME,
+    LABEL_NOT_FOUND,
+    job_from_form_name,
+    mentions_flow_test,
+    read_header,
+    templates_in,
+)
+from hsft.models import Severity, Template
 from hsft.pdf_text import PdfUnreadableError, read_pdf_text
 from tests._fixtures import (
     BROKEN_PDF,
@@ -145,3 +152,42 @@ def test_missing_label_is_flagged_not_guessed() -> None:
         (LABEL_NOT_FOUND, "site"),
         (LABEL_NOT_FOUND, "test_date"),
     }
+
+
+# --- Job number from the GoFormz form name (D38) -------------------------------------------------
+
+NAME = "900808 - REDMEN HYDRANT FLOW TESTING REPORT- Example Site Ryan - 01-12-2026.pdf"
+
+
+def test_blank_hydrant_job_number_is_taken_from_the_form_name() -> None:
+    job, flags = job_from_form_name(Template.HYDRANT_REPORT, None, NAME)
+    assert job == "900808"
+    [flag] = flags
+    assert (flag.code, flag.severity, flag.field, flag.observed) == (
+        JOB_FROM_FORM_NAME,
+        Severity.ADVISORY,
+        "job_number",
+        NAME,
+    )
+    assert flag.message == "job number taken from form name"
+
+
+@pytest.mark.parametrize(
+    ("template", "job", "name"),
+    [
+        (Template.HYDRANT_REPORT, "900101", NAME),
+        (Template.HYDRANT_REPORT, None, "REDMEN HYDRANT FLOW TESTING REPORT- 900808 - x.pdf"),
+        (Template.HYDRANT_REPORT, None, "2753 - Richmond hydrant.pdf"),
+        (Template.HYDRANT_REPORT, None, "900808-hydrant.pdf"),
+        (Template.HYDRANT_REPORT, None, None),
+        (
+            Template.SPRINKLER_SHEET,
+            None,
+            "900808 - Redmen Sprinkler Flow Testing Sheet- 01-12-2026.pdf",
+        ),
+    ],
+)
+def test_form_name_is_not_used_otherwise(
+    template: Template, job: str | None, name: str | None
+) -> None:
+    assert job_from_form_name(template, job, name) == (job, ())

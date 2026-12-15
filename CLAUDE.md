@@ -89,3 +89,6 @@ M9, after the pilot.
 - AI provider, when enabled: Gemini through the company Google Cloud project with Application
   Default Credentials, behind a flag that is off by default (Macky, 14 Dec 2026).
 - Only the 50 mm annubar coefficient (213.1) is on record; other sizes give no calculated flow.
+- D38: when the hydrant report's job number field is blank, the job number at the start of its
+  GoFormz form name is used, with the advisory flag `JOB_FROM_FORM_NAME` ("job number taken from
+  form name"); it does not block. Hydrant only, as decided (Macky, 15 Dec 2026).
