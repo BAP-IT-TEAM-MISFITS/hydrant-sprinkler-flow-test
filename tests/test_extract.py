@@ -138,6 +138,27 @@ def test_with_pump_is_read_from_the_pressures() -> None:
     assert report.with_pump is True
 
 
+def test_goformz_hydrant_label_wording() -> None:
+    # GoFormz prints the duty label without brackets and "DISADVANTAGE" without the "d".
+    pdf = pdf_from_rows(
+        "REDMEN HYDRANT FLOW TESTING REPORT",
+        [
+            ["SYSTEM DUTY REQUIREMENTS AS PER HYDRANT BLOCK PLAN:", "12l/s at 250kpa"],
+            ["LOCATION OF MOST HYDRAULICALLY DISADVANTAGE HYDRANT:", "Rear hydrant"],
+        ],
+        wide=True,
+    )
+    extraction = extract(pdf, Template.HYDRANT_REPORT)
+    duty = extraction.test.duty
+    assert (duty.flow.value, duty.pressure.value) == (Decimal(720), Decimal(250))
+    report = extraction.test.report
+    assert report is not None
+    assert report.most_disadvantaged_location == "Rear hydrant"
+    found = codes(extraction)
+    assert "duty" not in found
+    assert "report.most_disadvantaged_location" not in found
+
+
 def test_unclear_values_are_flagged_and_kept_raw() -> None:
     pdf = pdf_from_rows(
         "REDMEN HYDRANT FLOW TESTING REPORT",

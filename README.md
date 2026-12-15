@@ -84,19 +84,20 @@ docs/       architecture.md
   filed as ..."); a different form under a taken name is filed as `-v2` with a flag, never
   overwritten. A second run changes nothing.
 - **Reading a form:** turns a filed PDF into a `FlowTest`. Report values are read next to their
-  printed labels or, on GoFormz layouts, in another font just above and below the label line or
-  under the label in its column (printed text under a label, such as YES / NO, is never its
-  value). The sprinkler sheet duty is read from the flow box left and the pressure box right of
-  the printed "L/M @ KPA"; one blank box leaves the duty unreadable, never filled in. Pumps is
-  read from the tick box right of the printed YES or NO; no box ticked is blank and both ticked
-  is a flag. The sprinkler sheet readings table is read by column under its printed headings,
-  on one line or stacked over several (pressures in kPa and flow in L/M as the headings say); a
-  reading belongs to the row whose number is level with it (within 6 points), one between two
-  rows is a flag, and printed rows left empty are skipped, with flow from inches of mercury by
-  `hsft.flow` (50 mm annubar only today). Photos are rendered from the page; images under 72
-  points a side (logos) are left out. On the sprinkler test report, text with no label (such as a
-  technician's "PASS") is kept as an unlabelled entry and never used. A label, column or value
-  that cannot be read is a flag; nothing is guessed.
+  printed labels (including the GoFormz wordings: the duty label without brackets and "DISADVANTAGE"
+  for "disadvantaged") or, on GoFormz layouts, in another font just above and below the label line
+  or under the label in its column (printed text under a label, such as YES / NO, is never its
+  value). The sprinkler sheet duty is read from the flow box left and the pressure box right of the
+  printed "L/M @ KPA"; one blank box leaves the duty unreadable, never filled in. Pumps is read from
+  the tick box right of the printed YES or NO; no box ticked is blank and both ticked is a flag. The
+  sprinkler sheet readings table is read by column under its printed headings, on one line or
+  stacked over several (pressures in kPa and flow in L/M as the headings say); a reading belongs to
+  the row whose number is level with it (within 6 points), one between two rows is a flag, and
+  printed rows left empty are skipped, with flow from inches of mercury by `hsft.flow` (50 mm
+  annubar only today). Photos are rendered from the page; images under 72 points a side (logos) are
+  left out. On the sprinkler test report, text with no label (such as a technician's "PASS") is kept
+  as an unlabelled entry and never used. A label, column or value that cannot be read is a flag;
+  nothing is guessed.
 - **Step 24 draft:** when the check suggests incomplete, writes an unsent email draft (`.eml`
   with `X-Unsent: 1`) and a `.md` preview to `<HSFT_OUT_DIR>/drafts/`. The body starts with
   "DRAFT - NOT SENT - needs Ian's approval", lists each blocking item once (field, what was seen,

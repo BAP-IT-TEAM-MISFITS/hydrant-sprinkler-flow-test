@@ -103,11 +103,16 @@ def _report_fields(subject: str) -> dict[str, tuple[str, ...]]:
         "site": ("Site / address",),
         "test_date": ("Date",),
         "testers": ("Name of tester",),
-        "duty": (f"System duty requirements (as per {subject} block plan)",),
+        # GoFormz wording: no brackets on the duty label, "disadvantage" without the "d".
+        "duty": (
+            f"System duty requirements (as per {subject} block plan)",
+            f"System duty requirements as per {subject} block plan",
+        ),
         "report.count_on_site": (f"Number of {subject}s located on site",),
         "report.elevation_of_highest": (f"Elevation of highest {subject} from booster",),
         "report.most_disadvantaged_location": (
             f"Location of most hydraulically disadvantaged {subject}",
+            f"Location of most hydraulically disadvantage {subject}",
         ),
         "report.towns_mains_pressure": ("Towns mains pressure at booster",),
         "report.flow_orifice_size": ("Flow orifice size", "Flow oriface size"),
