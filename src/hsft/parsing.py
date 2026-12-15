@@ -41,6 +41,15 @@ def _flag(code: str, field: str, raw: str, message: str, severity: Severity) -> 
     return Flag(code=code, severity=severity, field=field, observed=raw, message=message)
 
 
+def _bare_number_beside(raw: str, value: re.Match[str]) -> bool:
+    """A number outside the value with no word of its own, as in "7 20 kpa" or "650-700 kpa".
+    A counted thing, as in "640 kPa / 1 hydrant", has its word and is not one."""
+    return any(
+        number.group(2) is None and not value.start() <= number.start() < value.end()
+        for number in _NUMBER_AND_WORD.finditer(raw)
+    )
+
+
 def parse_measurement(
     raw: str | None, quantity: Quantity, field: str, default_unit: str | None = None
 ) -> tuple[Measurement, Flags]:
@@ -54,6 +63,8 @@ def parse_measurement(
 
     with_unit = list(_VALUE_WITH_UNIT.finditer(raw))
     matches = [m for m in with_unit if UNIT_ALIASES[m.group(2).lower()][0] is quantity]
+    if len(matches) == 1 and _bare_number_beside(raw, matches[0]):
+        return problem(AMBIGUOUS_VALUE, f"another number is written beside the {quantity} value")
     if len(matches) == 1:
         number, unit = matches[0].groups()
         factor = UNIT_ALIASES[unit.lower()][1]

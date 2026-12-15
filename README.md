@@ -42,8 +42,10 @@ docs/       architecture.md
 ## What it does so far
 
 - **Parsing:** reads values such as `12 L/s @ 650 kPa` into L/min and kPa, keeping the raw text.
-  A value with no unit, an unknown unit, the wrong kind of unit or two competing values is not
-  guessed: it stays unread and gets a flag. Dates are read day-first only (dd-mm-yyyy).
+  A value with no unit, an unknown unit, the wrong kind of unit, two competing values, or a bare
+  number written beside it (`7 20 kpa`, `650-700 kpa`) is not guessed: it stays unread and gets an
+  `AMBIGUOUS_VALUE` or other flag. A counted thing with its own word (`640 kPa / 1 hydrant`) is
+  not a competing value. Dates are read day-first only (dd-mm-yyyy).
 - **Sprinkler flow:** `213.1 x sqrt(inches of mercury)` L/min for a 50 mm annubar. Any other
   annubar size, or none, gives no flow and a blocking flag. A blank reading gives a blank flow.
 - **Step 27 suggestion:** compares the form's duty (demand point) with every supply curve that has

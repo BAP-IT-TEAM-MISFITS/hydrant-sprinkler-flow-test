@@ -143,6 +143,21 @@ def test_minus_sign_is_kept_not_dropped(raw: str, expected: str) -> None:
     assert flags == ()
 
 
+@pytest.mark.parametrize("raw", ["7 20 kpa", "720 kpa 3", "650-700 kpa", "6 60kpa (with pump)"])
+def test_bare_number_beside_the_value_is_ambiguous(raw: str) -> None:
+    value, flags = parse_measurement(raw, Quantity.PRESSURE, field="static")
+    assert value.value is None
+    assert value.raw == raw
+    assert [flag.code for flag in flags] == ["AMBIGUOUS_VALUE"]
+
+
+def test_bare_number_in_flow_at_pressure_is_ambiguous() -> None:
+    value, flags = parse_flow_at_pressure("7.5L/s @ 3 60kpa", field="report.result")
+    assert value.flow.value == Decimal("450.0")
+    assert value.pressure.value is None
+    assert [flag.code for flag in flags] == ["AMBIGUOUS_VALUE"]
+
+
 def test_extra_count_after_pressure_is_not_ambiguous() -> None:
     value, flags = parse_measurement("640 kPa / 1 hydrant", Quantity.PRESSURE, field="static")
     assert value.value == Decimal("640")
