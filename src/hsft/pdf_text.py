@@ -11,6 +11,8 @@ from hsft.models import Record
 
 # Words whose tops differ by no more than this (points) are on the same printed line.
 LINE_TOLERANCE: Final = 3.0
+# A space glyph overlapping a glyph of another font by more than this (points) is padding.
+OVERLAP_TOLERANCE: Final = 0.1
 # Images smaller than this (points, either side) are logos or icons, not photos.
 MIN_PHOTO_POINTS: Final = 72.0
 # Photos are rendered from the page at this resolution, so blur scores are comparable.
@@ -68,13 +70,45 @@ def _lines(page_number: int, words: list[dict[str, Any]]) -> list[TextLine]:
     ]
 
 
+def _pads(space: dict[str, Any], glyph: dict[str, Any]) -> bool:
+    """A space glyph printed over a glyph of another font. A word space kerned into its
+    neighbour is in the same font, and stays."""
+    return (
+        space["fontname"] != glyph["fontname"]
+        and float(space["x0"]) < float(glyph["x1"]) - OVERLAP_TOLERANCE
+        and float(space["x1"]) > float(glyph["x0"]) + OVERLAP_TOLERANCE
+        and float(space["top"]) < float(glyph["bottom"])
+        and float(space["bottom"]) > float(glyph["top"])
+    )
+
+
+def _without_padding(page: Any) -> Any:
+    """The page without padding: GoFormz pads each label with no-break spaces in the label font
+    that run under the value; left in, they split "720" into "7" and "20"."""
+    printed = [char for char in page.chars if not str(char["text"]).isspace()]
+
+    def keep(obj: dict[str, Any]) -> bool:
+        if obj.get("object_type") != "char" or not str(obj["text"]).isspace():
+            return True
+        return not any(_pads(obj, glyph) for glyph in printed)
+
+    return page.filter(keep)
+
+
+def _words(page: Any) -> list[dict[str, Any]]:
+    """Words of the page. A change of font ends a word: once the padding is gone, a label and a
+    value printed right after it (in another font) would otherwise run together."""
+    words: list[dict[str, Any]] = _without_padding(page).extract_words(extra_attrs=["fontname"])
+    return words
+
+
 def read_pdf_text(data: bytes) -> PdfText:
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             lines = [
                 line
                 for number, page in enumerate(pdf.pages, start=1)
-                for line in _lines(number, page.extract_words())
+                for line in _lines(number, _words(page))
             ]
     except (PdfminerException, PDFSyntaxError, ValueError, KeyError, TypeError) as error:
         raise PdfUnreadableError("the PDF could not be read") from error

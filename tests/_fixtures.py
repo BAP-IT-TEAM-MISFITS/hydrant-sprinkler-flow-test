@@ -111,6 +111,48 @@ def pdf_from_rows(
     return buffer.getvalue()
 
 
+PADDING = "\xa0"
+PADDING_RUN = 6
+LABEL_FONT = "Helvetica-BoldOblique"
+VALUE_DROP = 1.5
+
+
+def padded_label_pdf(fields: list[tuple[str, str]], lead: float | None = None) -> bytes:
+    """GoFormz layout: each label is padded with no-break spaces in the label font, and the value,
+    in another font about 1.5 pt lower, starts inside that padding, `lead` points after the label
+    (default: two padding spaces)."""
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    y = A4[1] - 80
+    gap = stringWidth(PADDING * 2, LABEL_FONT, FONT_SIZE) if lead is None else lead
+    for label, value in fields:
+        x = COLUMNS[0]
+        page.setFont(LABEL_FONT, FONT_SIZE)
+        page.drawString(x, y, label + PADDING * PADDING_RUN)
+        x += stringWidth(label, LABEL_FONT, FONT_SIZE) + gap
+        page.setFont(FONT, FONT_SIZE)
+        page.drawString(x, y - VALUE_DROP, value)
+        y -= LINE_HEIGHT
+    page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
+def kerned_label_pdf(first: str, second: str, overlap: float) -> bytes:
+    """Two words of one label in one font, the space between them kerned `overlap` points into
+    the first word, as GoFormz prints its own labels."""
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    y = A4[1] - 80
+    page.setFont(LABEL_FONT, FONT_SIZE)
+    page.drawString(COLUMNS[0], y, first)
+    x = COLUMNS[0] + stringWidth(first, LABEL_FONT, FONT_SIZE) - overlap
+    page.drawString(x, y, " " + second)
+    page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
 def form_pdf(name: str) -> bytes:
     spec = _spec(FORMS / f"{name}.toml")
     return pdf_from_rows(

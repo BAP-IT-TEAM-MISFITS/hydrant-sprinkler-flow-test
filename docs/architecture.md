@@ -20,7 +20,7 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.photo_subject` | `PhotoSubjectChecker` protocol, `StubSubjectChecker` (always `UNCHECKED`, no network) and `photo_checker_from_env`, which gives the stub unless `HSFT_GEMINI_PHOTO_CHECK` is true (refused until M8). |
 | `hsft.config` | Reads settings from environment variable names: folders, the intake sender and subject patterns and the Gemini flag. Finds the checkout's `rules/` and `mappings/`, and refuses folders inside the repository. |
 | `hsft.messages` | `MessageSource` interface and `DirectoryMessageSource`: `.eml` and `.pdf` files from a drop folder, read only, in file name order; attachments of forwarded messages included. |
-| `hsft.pdf_text` | The text layer of a PDF as lines of positioned words (pdfplumber). No OCR. |
+| `hsft.pdf_text` | The text layer of a PDF as lines of positioned words (pdfplumber). No OCR. Space glyphs printed over a glyph of another font (GoFormz label padding) are dropped, and a change of font ends a word, so a value is never split by its label's padding. |
 | `hsft.forms` | Printed form titles and field labels per template; classification words; header values (job number, site, date) read to the right of their label, up to the next known label. A label not found is a flag. |
 | `hsft.filing` | Filing name rule and slug, and the `FileStore` interface with `LocalFileStore`, which never overwrites and finds filed copies by sha256. |
 | `hsft.ledger` | The state machine and the JSON ledger: explicit transitions, decisions with reviewer and Sydney time, atomic save only when changed. |

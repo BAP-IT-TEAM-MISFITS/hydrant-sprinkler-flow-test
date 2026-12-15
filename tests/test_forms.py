@@ -5,7 +5,13 @@ import pytest
 from hsft.forms import LABEL_NOT_FOUND, mentions_flow_test, read_header, templates_in
 from hsft.models import Template
 from hsft.pdf_text import PdfUnreadableError, read_pdf_text
-from tests._fixtures import BROKEN_PDF, form_pdf, pdf_from_rows
+from tests._fixtures import (
+    BROKEN_PDF,
+    form_pdf,
+    kerned_label_pdf,
+    padded_label_pdf,
+    pdf_from_rows,
+)
 
 
 @pytest.mark.parametrize(
@@ -63,6 +69,29 @@ def test_reads_text_lines_with_positions() -> None:
     assert text.has_text
     assert text.lines[0].text == "REDMEN HYDRANT FLOW TESTING REPORT"
     assert "Job number 900101" in [line.text for line in text.lines]
+
+
+@pytest.mark.parametrize(
+    ("label", "value", "lead", "words"),
+    [
+        ("PRESSURE AT HYDRANT (Static):", "720kpa", None, ["720kpa"]),
+        ("DATE:", "27-11-2026", None, ["27-11-2026"]),
+        ("TIME:", "7:02 am", None, ["7:02", "am"]),
+        # The value starts inside the first padding space: only the font change separates them.
+        ("PRESSURE AT HYDRANT (Flowing):", "360kpa", 2.4, ["360kpa"]),
+    ],
+)
+def test_label_padding_does_not_split_the_value(
+    label: str, value: str, lead: float | None, words: list[str]
+) -> None:
+    [line] = read_pdf_text(padded_label_pdf([(label, value)], lead)).lines
+    assert [word.text for word in line.words] == label.split() + words
+
+
+@pytest.mark.parametrize(("first", "second"), [("DUTY", "REQUIREMENTS"), ("PUMP", "1")])
+def test_kerned_space_in_one_font_still_ends_a_word(first: str, second: str) -> None:
+    [line] = read_pdf_text(kerned_label_pdf(first, second, overlap=0.14)).lines
+    assert [word.text for word in line.words] == [first, second]
 
 
 def test_scan_has_no_text() -> None:
