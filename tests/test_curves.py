@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from hsft.curves import (
+    DISCHARGE_BESIDE_PUMP_READING,
     PROPOSED_UNCONFIRMED,
     CurveMapping,
     curves_for,
@@ -19,12 +20,13 @@ from hsft.models import (
     Measurement,
     Provenance,
     ReportReadings,
+    Severity,
     SprinklerRow,
     Template,
 )
 from hsft.parsing import parse_flow_at_pressure
 from hsft.units import PRESSURE_UNIT
-from hsft.verdict import DISCLAIMER, NO_DATA, Suggestion, render
+from hsft.verdict import DISCLAIMER, NO_DATA, Suggestion, SupplyCurve, render
 from tests._scan import REPO_ROOT
 
 PROVENANCE = Provenance(adapter="test", message_id=None, sha256="0" * 64, ref=None)
@@ -45,7 +47,7 @@ def duty(text: str) -> FlowAtPressure:
     return parsed
 
 
-def sheet(annubar_mm: int | None, rows: tuple[SprinklerRow, ...], pumps: bool) -> FlowTest:
+def sheet(annubar_mm: int | None, rows: tuple[SprinklerRow, ...], pumps: bool | None) -> FlowTest:
     return FlowTest(
         kind=FormKind.SPRINKLER,
         template=Template.SPRINKLER_SHEET,
@@ -99,20 +101,62 @@ def test_mapping_rejects_unknown_columns(tmp_path: Path) -> None:
         load_curve_mapping(bad)
 
 
+def points(curves: tuple[SupplyCurve, ...]) -> dict[str, list[tuple[Decimal, Decimal]]]:
+    return {
+        curve.name: [(point.flow_l_per_min, point.pressure_kpa) for point in curve.points]
+        for curve in curves
+    }
+
+
 def test_sprinkler_sheet_columns_become_curves(mapping: CurveMapping) -> None:
-    curves, flags, confirmed = curves_for(sheet(50, PUMP_SHEET_ROWS, pumps=True), mapping)
+    curves, flags, confirmed = curves_for(sheet(50, PUMP_SHEET_ROWS, pumps=False), mapping)
     assert flags == ()
     assert confirmed is False
-    by_name = {curve.name: curve for curve in curves}
-    assert [(p.flow_l_per_min, p.pressure_kpa) for p in by_name["town main"].points] == [
-        (Decimal("213.1"), Decimal(700))
-    ]
-    assert [(p.flow_l_per_min, p.pressure_kpa) for p in by_name["pump 1"].points] == [
-        (Decimal("426.2"), Decimal(650)),
-        (Decimal("639.3"), Decimal(600)),
-    ]
-    assert by_name["pump 1"].is_pump
-    assert by_name["pump 2"].points == ()
+    assert points(curves) == {
+        "town main": [(Decimal("213.1"), Decimal(700))],
+        "pump 1": [(Decimal("426.2"), Decimal(650)), (Decimal("639.3"), Decimal(600))],
+        "pump 2": [],
+    }
+    assert {curve.name: curve.is_pump for curve in curves}["pump 1"]
+
+
+@pytest.mark.parametrize("pumps", [False, None])
+def test_plain_discharge_stays_town_main_unless_pumps_is_yes(
+    mapping: CurveMapping, pumps: bool | None
+) -> None:
+    curves, _, _ = curves_for(sheet(50, PUMP_SHEET_ROWS, pumps=pumps), mapping)
+    assert points(curves)["town main"] == [(Decimal("213.1"), Decimal(700))]
+
+
+def test_with_pumps_plain_discharge_goes_under_pump_1(mapping: CurveMapping) -> None:
+    # Ian's workbook for job 449466: the only reading in the 1" row, under DISCHARGE KPA, is
+    # pump 1's first point when Pumps is YES.
+    curves, flags, _ = curves_for(sheet(50, PUMP_SHEET_ROWS, pumps=True), mapping)
+    assert flags == ()
+    assert points(curves) == {
+        "town main": [],
+        "pump 1": [
+            (Decimal("213.1"), Decimal(700)),
+            (Decimal("426.2"), Decimal(650)),
+            (Decimal("639.3"), Decimal(600)),
+        ],
+        "pump 2": [],
+    }
+
+
+def test_with_pumps_a_row_with_both_readings_stays_as_printed_and_is_flagged(
+    mapping: CurveMapping,
+) -> None:
+    rows = (SprinklerRow(inches_hg=1, discharge_kpa=kpa(700), pump1_discharge_kpa=kpa(720)),)
+    curves, flags, _ = curves_for(sheet(50, rows, pumps=True), mapping)
+    assert points(curves)["town main"] == [(Decimal("213.1"), Decimal(700))]
+    assert points(curves)["pump 1"] == [(Decimal("213.1"), Decimal(720))]
+    [flag] = flags
+    assert (flag.code, flag.severity, flag.field) == (
+        DISCHARGE_BESIDE_PUMP_READING,
+        Severity.ADVISORY,
+        "sprinkler_rows[inches_hg=1].discharge_kpa",
+    )
 
 
 def test_unsupported_annubar_gives_no_curve_and_no_data(mapping: CurveMapping) -> None:

@@ -16,6 +16,7 @@ from typing import Final, Literal, Self, get_args
 
 from pydantic import Field, ValidationError, model_validator
 
+from hsft.curves import PumpColumn, place_discharge
 from hsft.extract import Extraction
 from hsft.flow import sprinkler_flow
 from hsft.ledger import LedgerEntry
@@ -128,7 +129,14 @@ class _Layout(Record):
 
 
 class SprinklerLayout(_Layout):
-    pass
+    discharge_with_pumps: PumpColumn | None = None
+
+    @model_validator(mode="after")
+    def _pump_column_listed(self) -> Self:
+        sources = {column.source for column in self.columns}
+        if self.discharge_with_pumps is not None and self.discharge_with_pumps not in sources:
+            raise ValueError(f"no column takes {self.discharge_with_pumps}")
+        return self
 
 
 class HydrantLayout(_Layout):
@@ -337,7 +345,7 @@ class _Builder:
             )
         return values
 
-    def sprinkler_rows(self, columns: tuple[SheetColumn, ...]) -> list[tuple[str, ...]]:
+    def sprinkler_rows(self, layout: SprinklerLayout) -> list[tuple[str, ...]]:
         test = self.test
         if test.template is not Template.SPRINKLER_SHEET:
             self.note(ROWS, NO_READINGS_TABLE, f"the {test.template} form has no readings table")
@@ -347,16 +355,19 @@ class _Builder:
             return []
         rows: list[tuple[str, ...]] = []
         blank_rows: dict[str, list[str]] = {}
-        for row in test.sprinkler_rows:
+        for printed in test.sprinkler_rows:
+            row, moved, flags = place_discharge(printed, test.pumps, layout.discharge_with_pumps)
+            for flag in flags:
+                self.note(flag.field or ROWS, flag.code, flag.message)
             values: list[str] = []
-            for column in columns:
+            for column in layout.columns:
                 if column.source is None:
                     values.append("")
                 elif column.source == "inches_hg":
                     values.append(str(row.inches_hg))
                 else:
                     value = _number(getattr(row, column.source).value, column.places)
-                    if not value:
+                    if not value and not (moved and column.source == "discharge_kpa"):
                         blank_rows.setdefault(column.source, []).append(str(row.inches_hg))
                     values.append(value)
             rows.append(tuple(values))
@@ -433,7 +444,7 @@ def build_prefill(
         raise ValueError("the extraction is of a different form than the ledger entry")
 
     hydrant = test.template is Template.HYDRANT_REPORT
-    layout: _Layout = mapping.hydrant if hydrant else mapping.sprinkler
+    layout: HydrantLayout | SprinklerLayout = mapping.hydrant if hydrant else mapping.sprinkler
     builder = _Builder(extraction, layout.flow_unit)
     header, missing = builder.header(layout.header)
     used: set[str]
@@ -453,7 +464,7 @@ def build_prefill(
             for source in (row.pump_cells if with_pump else row.cells).values()
         }
     else:
-        rows = builder.sprinkler_rows(layout.columns)
+        rows = builder.sprinkler_rows(layout)
         row_labels = ()
         missing += [column.title for column in layout.columns if column.source is None]
         used = {column.source for column in layout.columns if column.source}

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from hsft.checks import CompletenessSuggestion
+from hsft.curves import DISCHARGE_BESIDE_PUMP_READING
 from hsft.extract import Extraction, PdfFormExtractor
 from hsft.forms import Classification
 from hsft.ledger import Ledger, LedgerEntry
@@ -151,10 +152,12 @@ def test_sheet_header_values(sheet_payload: PrefillPayload) -> None:
 
 def test_sheet_paste_block_in_sheet_order(sheet_payload: PrefillPayload) -> None:
     assert sheet_payload.columns[0] == "A Annubar (Inches Mercury)"
+    # Pumps is YES: the 3" row's only reading, under DISCHARGE KPA, goes under pump 1 (column E),
+    # as in Ian's workbook for job 449466. Rows with both readings stay as printed.
     assert sheet_payload.rows == (
         ("1", "213.10", "", "700", "720", "1500", "", ""),
         ("2", "301.37", "", "680", "700", "1500", "", ""),
-        ("3", "369.10", "", "650", "", "", "", ""),
+        ("3", "369.10", "", "", "650", "", "", ""),
     )
 
 
@@ -173,8 +176,33 @@ def test_sheet_demand_points(sheet_payload: PrefillPayload) -> None:
 def test_sheet_blank_cells_are_flagged_by_column(sheet_payload: PrefillPayload) -> None:
     flags = flag_fields(sheet_payload)
     assert "1, 2, 3" in flags["sprinkler_rows.pump2_discharge_kpa"]
-    assert "3" in flags["sprinkler_rows.pump1_discharge_kpa"]
+    assert "sprinkler_rows.pump1_discharge_kpa" not in flags
     assert "sprinkler_rows.discharge_kpa" not in flags
+
+
+def test_sheet_rows_with_both_discharge_readings_are_flagged(sheet_payload: PrefillPayload) -> None:
+    codes = {flag.field: flag.code for flag in sheet_payload.flags}
+    for inches in (1, 2):
+        field = f"sprinkler_rows[inches_hg={inches}].discharge_kpa"
+        assert codes[field] == DISCHARGE_BESIDE_PUMP_READING
+
+
+@pytest.mark.parametrize(("pumps", "d", "e"), [("YES", "", "650"), ("NO", "650", "")])
+def test_plain_discharge_goes_under_pump_1_only_with_pumps(
+    tmp_path: Path, mapping: PrefillMapping, pumps: str, d: str, e: str
+) -> None:
+    pdf = pdf_from_rows(
+        "Redmen Sprinkler Flow Testing Sheet",
+        [["Job #", "900122", "Annubar size", "50mm"], ["Pumps", pumps]],
+        table={"columns": SHEET_COLUMNS, "rows": [["1", "650"], ["2", "", "450"]]},
+        wide=True,
+    )
+    extraction = extracted(pdf, Template.SPRINKLER_SHEET)
+    assert extraction.test.pumps is (pumps == "YES")
+    payload = build_prefill(entry_for(tmp_path, extraction), extraction, mapping)
+    assert [row[3:5] for row in payload.rows] == [(d, e), ("", "450")]
+    blank = flag_fields(payload)["sprinkler_rows.discharge_kpa"].split(";")[0]
+    assert blank == "blank in rows (inches of mercury) 2"
 
 
 def test_sheet_lists_what_is_not_on_the_form_and_not_in_the_sheet(

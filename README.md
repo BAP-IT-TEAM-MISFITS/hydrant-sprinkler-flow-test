@@ -55,7 +55,10 @@ docs/       architecture.md
   governing curve. A curve that stops short of the demand flow, or starts above it, is a fail
   with no margin; curves are never extended. No demand or no tested curve is `NO_DATA`, an
   automatic fail. Every output carries "SUGGESTION ONLY. Ian signs the verdict." and, while the
-  mapping is unconfirmed, says so on its first line.
+  mapping is unconfirmed, says so on its first line. On the sprinkler sheet, when Pumps is YES, a
+  plain DISCHARGE KPA reading in a row whose pump 1 reading is blank is pump 1's reading, in the
+  curve and in pre-fill column E (Ian's workbook for job 449466); a row with both filled stays as
+  printed and is flagged. With Pumps NO it stays on the town main, waiting on Ian.
 - **Step 23 completeness check:** runs the rules for the form's template and returns
   `SUGGEST_COMPLETE` or `SUGGEST_INCOMPLETE` (incomplete when any blocking flag is raised), every
   flag with its field, rule id and observed value, and the outcome of each rule. Checks: required
