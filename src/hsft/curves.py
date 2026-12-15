@@ -66,7 +66,7 @@ def load_curve_mapping(path: Path) -> CurveMapping:
 def place_discharge(
     row: SprinklerRow, pumps: bool | None, into: PumpColumn | None
 ) -> tuple[SprinklerRow, bool, tuple[Flag, ...]]:
-    """(row, whether its DISCHARGE KPA reading was moved, flags). Ian's way (job 449466): when
+    """(row, whether its DISCHARGE KPA reading was moved, flags). Ian's way (the trial job): when
     Pumps is YES, a plain DISCHARGE KPA reading in a row whose pump column is blank is that pump's
     reading. A row with both filled stays as printed and is flagged. Pumps NO or blank: as
     printed (NO is waiting on Ian, OPEN_ITEMS 4)."""

@@ -6,7 +6,7 @@ status = "PROPOSED_UNCONFIRMED"
 # Redmen Sprinkler Flow Testing Sheet. Each row with a pressure in the column and a calculated
 # flow (inches of mercury, 50 mm annubar only) gives one point on that column's curve.
 # When Pumps is YES, a plain DISCHARGE KPA reading in a row whose PUMP 1 DISCHARGE KPA is blank is
-# pump 1's reading, as in Ian's workbook for job 449466 (decided Ian's way by Macky, 15 Dec 2026).
+# pump 1's reading, as in Ian's workbook for the trial job (decided Ian's way by Macky, 15 Dec 2026).
 # A row with both filled stays as printed and is flagged. When Pumps is NO the plain reading stays
 # on the town main: still waiting on Ian (OPEN_ITEMS 4).
 discharge_with_pumps = "pump1_discharge_kpa"

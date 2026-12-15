@@ -153,7 +153,7 @@ def test_sheet_header_values(sheet_payload: PrefillPayload) -> None:
 def test_sheet_paste_block_in_sheet_order(sheet_payload: PrefillPayload) -> None:
     assert sheet_payload.columns[0] == "A Annubar (Inches Mercury)"
     # Pumps is YES: the 3" row's only reading, under DISCHARGE KPA, goes under pump 1 (column E),
-    # as in Ian's workbook for job 449466. Rows with both readings stay as printed.
+    # as in Ian's workbook for the trial job. Rows with both readings stay as printed.
     assert sheet_payload.rows == (
         ("1", "213.10", "", "700", "720", "1500", "", ""),
         ("2", "301.37", "", "680", "700", "1500", "", ""),
@@ -291,7 +291,7 @@ def test_hydrant_payload(tmp_path: Path, mapping: PrefillMapping, hydrant: Extra
         "250",
         "L/s",
     )
-    # Ian's workbook for job 449466 has Demand Pt B beside Pt A, at O11:P11. Its value is not on
+    # Ian's workbook for the trial job has Demand Pt B beside Pt A, at O11:P11. Its value is not on
     # the form (OPEN_ITEMS 38), so it stays blank.
     assert (point_b.point, point_b.cells, point_b.flow, point_b.pressure) == (
         "Demand Pt B",

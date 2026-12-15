@@ -129,7 +129,7 @@ def test_plain_discharge_stays_town_main_unless_pumps_is_yes(
 
 
 def test_with_pumps_plain_discharge_goes_under_pump_1(mapping: CurveMapping) -> None:
-    # Ian's workbook for job 449466: the only reading in the 1" row, under DISCHARGE KPA, is
+    # Ian's workbook for the trial job: the only reading in the 1" row, under DISCHARGE KPA, is
     # pump 1's first point when Pumps is YES.
     curves, flags, _ = curves_for(sheet(50, PUMP_SHEET_ROWS, pumps=True), mapping)
     assert flags == ()
