@@ -83,7 +83,9 @@ docs/       architecture.md
 - **Reading a form:** turns a filed PDF into a `FlowTest`. Report values are read next to their
   printed labels or, on GoFormz layouts, in another font just above and below the label line or
   under the label in its column (printed text under a label, such as YES / NO, is never its
-  value); the sprinkler sheet readings table is read by column under its printed headings
+  value). The sprinkler sheet duty is read from the flow box left and the pressure box right of
+  the printed "L/M @ KPA"; one blank box leaves the duty unreadable, never filled in. The
+  sprinkler sheet readings table is read by column under its printed headings
   (pressures in kPa and flow in L/M as the headings say), skipping printed rows left empty, with
   flow from inches of mercury by `hsft.flow` (50 mm annubar only today). Photos are rendered from
   the page; images under 72 points a side (logos) are left out. On the sprinkler test report,

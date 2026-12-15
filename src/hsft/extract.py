@@ -12,6 +12,9 @@ from typing import Final, Literal, Protocol
 
 from hsft.flow import sprinkler_flow
 from hsft.forms import (
+    EDGE_TOLERANCE,
+    LABEL_NOT_FOUND,
+    WRAP_DISTANCE,
     label_end,
     line_has_label,
     normal_label,
@@ -49,6 +52,8 @@ UNLABELLED_ENTRY = "UNLABELLED_ENTRY"
 
 ROWS = "sprinkler_rows"
 INCHES_COLUMN: Final = "Inches of mercury"
+# The large printed units between the sheet's two duty boxes.
+DUTY_UNITS: Final = "L/M @ KPA"
 # Words may start a little left of the printed column heading.
 COLUMN_TOLERANCE: Final = 2.0
 _ROW_NUMBER = re.compile(r"^\d{1,2}$")
@@ -247,6 +252,48 @@ def _unlabelled(pdf: PdfText, template: Template) -> tuple[tuple[str, ...], tupl
     return entries, flags
 
 
+# --- Sprinkler sheet duty -----------------------------------------------------------------------
+
+
+def _duty_boxes(pdf: PdfText) -> tuple[str | None, str | None] | None:
+    """The sheet duty as GoFormz prints it: a flow box left of the large printed "L/M @ KPA" and a
+    pressure box right of it, in another font, on lines near the units. None when the printed
+    units are not on the form."""
+    units = normal_label(DUTY_UNITS)
+    for line in pdf.lines:
+        for start in range(len(line.words)):
+            end = label_end(line.words, start, units)
+            if end is None:
+                continue
+            font, left, right = line.words[start].font, line.words[start].x0, line.words[end - 1].x1
+            near = [
+                word
+                for other in pdf.lines
+                if other.page == line.page and abs(other.top - line.top) <= WRAP_DISTANCE
+                for word in other.words
+                if word.font != font
+            ]
+            flow = [word.text for word in near if word.x1 <= left + EDGE_TOLERANCE]
+            pressure = [word.text for word in near if word.x0 >= right - EDGE_TOLERANCE]
+            return " ".join(flow) or None, " ".join(pressure) or None
+    return None
+
+
+def _boxed_duty(
+    flow_raw: str | None, pressure_raw: str | None
+) -> tuple[FlowAtPressure, tuple[Flag, ...]]:
+    """Each box is read in the unit printed between them. One blank box leaves that part unread,
+    which the completeness check reports; it is never filled in."""
+    if flow_raw is None and pressure_raw is None:
+        return FlowAtPressure(), ()
+    flow, flow_flags = parse_measurement(flow_raw, Quantity.FLOW, "duty", default_unit="L/M")
+    pressure, pressure_flags = parse_measurement(
+        pressure_raw, Quantity.PRESSURE, "duty", default_unit="KPA"
+    )
+    raw = " ".join(f"{flow_raw or ''} L/M @ {pressure_raw or ''} KPA".split())
+    return FlowAtPressure(raw=raw, flow=flow, pressure=pressure), flow_flags + pressure_flags
+
+
 class PdfFormExtractor:
     """Text-layer PDFs (pdfplumber). No OCR: a scanned form has no values to read."""
 
@@ -264,6 +311,9 @@ class PdfFormExtractor:
             if sheet
             else parse_flow_at_pressure(raw["duty"], "duty")
         )
+        if sheet and raw["duty"] is None and (boxes := _duty_boxes(pdf)) is not None:
+            duty, duty_flags = _boxed_duty(*boxes)
+            flags = [flag for flag in flags if (flag.code, flag.field) != (LABEL_NOT_FOUND, "duty")]
         flags.extend(duty_flags)
 
         common = {

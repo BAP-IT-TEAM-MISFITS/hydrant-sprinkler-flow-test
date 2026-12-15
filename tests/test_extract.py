@@ -332,6 +332,44 @@ def test_blank_label_with_nothing_in_its_column_stays_blank() -> None:
     assert LABEL_NOT_FOUND not in codes(extraction).get("job_number", set())
 
 
+def goformz_duty(flow: str | None, pressure: str | None) -> Extraction:
+    """The sheet duty as GoFormz prints it: a flow box and a pressure box either side of the
+    large printed "L/M @ KPA", under the "DUTY REQUIREMENTS" label."""
+    items = [printed(21, 176, "DUTY REQUIREMENTS"), printed(241, 179.3, "L/M @ KPA", size=20)]
+    if flow is not None:
+        items.append(filled(225, 182.6, flow, size=6.8))
+    if pressure is not None:
+        items.append(filled(352, 182.6, pressure, size=6.8))
+    return extract(placed_pdf([items]), Template.SPRINKLER_SHEET)
+
+
+def sheet_check_codes(extraction: Extraction) -> set[tuple[str, str | None]]:
+    rules = load_rules(REPO_ROOT / "rules" / "sprinkler.toml")
+    result = check_completeness(extraction.test, rules, extraction.images, StubSubjectChecker())
+    return {(flag.code, flag.field) for flag in result.flags}
+
+
+def test_sheet_duty_from_the_two_boxes_either_side_of_the_units() -> None:
+    extraction = goformz_duty("315", "280")
+    duty = extraction.test.duty
+    assert (duty.flow.value, duty.pressure.value) == (Decimal(315), Decimal(280))
+    assert duty.raw == "315 L/M @ 280 KPA"
+    assert "duty" not in codes(extraction)
+
+
+def test_sheet_duty_with_one_box_blank_is_unreadable_not_guessed() -> None:
+    extraction = goformz_duty("315", None)
+    duty = extraction.test.duty
+    assert (duty.flow.value, duty.pressure.value) == (Decimal(315), None)
+    assert ("UNREADABLE_VALUE", "duty") in sheet_check_codes(extraction)
+
+
+def test_sheet_duty_with_both_boxes_blank_is_required_blank() -> None:
+    extraction = goformz_duty(None, None)
+    assert extraction.test.duty.is_blank
+    assert ("REQUIRED_BLANK", "duty") in sheet_check_codes(extraction)
+
+
 def test_header_below_label_is_read_for_filing() -> None:
     text = read_pdf_text(placed_pdf([GOFORMZ_SHEET_HEADER]))
     header = read_header(text, Template.SPRINKLER_SHEET)
