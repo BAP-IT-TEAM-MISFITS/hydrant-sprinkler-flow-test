@@ -220,7 +220,7 @@ def _read_table(
             name = f"{ROWS}[inches_hg={inches}].{field}"
             values[field], cell_flags = _read_cell(cells.get(field), kind, name)
             flags.extend(cell_flags)
-        flow = sprinkler_flow(inches, annubar_mm).flow if annubar_mm == 50 else Measurement()
+        flow = sprinkler_flow(inches, annubar_mm).flow
         rows.append(SprinklerRow(inches_hg=inches, flow_l_per_min=flow, **values))
     return tuple(rows), tuple(flags)
 

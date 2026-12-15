@@ -15,6 +15,11 @@ from hsft.extract import (
     Extraction,
     PdfFormExtractor,
 )
+from hsft.flow import (
+    ANNUBAR_FLOW_COEFFICIENTS,
+    ANNUBAR_SIZE_MISSING,
+    UNSUPPORTED_ANNUBAR_SIZE,
+)
 from hsft.forms import LABEL_NOT_FOUND
 from hsft.models import FormKind, Provenance, Severity, Template
 from hsft.parsing import UNIT_MISSING
@@ -194,16 +199,42 @@ def test_complete_sheet_has_no_flags(sheet: Extraction) -> None:
     assert sheet.flags == ()
 
 
-def test_other_annubar_sizes_give_no_flow() -> None:
+def test_50mm_sheet_flow_is_unchanged(sheet: Extraction) -> None:
+    flows = [row.flow_l_per_min.value for row in sheet.test.sprinkler_rows]
+    assert flows == [
+        Decimal("213.1"),
+        Decimal("301.3689101417065548996398671"),
+        Decimal("369.1000270929277512506988155"),
+    ]
+
+
+def annubar_sheet(annubar: str | None, inches: str = "1") -> Extraction:
+    header = ["Job #", "900111"] + (["Annubar size", annubar] if annubar is not None else [])
     pdf = pdf_from_rows(
         "Redmen Sprinkler Flow Testing Sheet",
-        [["Job #", "900111", "Annubar size", "80mm"]],
-        table={"columns": SHEET_COLUMNS, "rows": [["1", "700"]]},
+        [header],
+        table={"columns": SHEET_COLUMNS, "rows": [[inches, "700"]]},
         wide=True,
     )
-    test = extract(pdf, Template.SPRINKLER_SHEET).test
-    assert test.annubar_mm == 80
-    assert test.sprinkler_rows[0].flow_l_per_min.is_blank
+    return extract(pdf, Template.SPRINKLER_SHEET)
+
+
+@pytest.mark.parametrize(("annubar", "size"), [("80mm", 80), ("150mm", 150), (None, None)])
+def test_unsupported_or_missing_annubar_gives_blank_flow(
+    annubar: str | None, size: int | None
+) -> None:
+    extraction = annubar_sheet(annubar)
+    assert extraction.test.annubar_mm == size
+    assert extraction.test.sprinkler_rows[0].flow_l_per_min.is_blank
+    # The annubar flags are attached by curves and prefill, not repeated by extraction.
+    found = {flag.code for flag in extraction.flags}
+    assert not found & {UNSUPPORTED_ANNUBAR_SIZE, ANNUBAR_SIZE_MISSING}
+
+
+def test_flow_sizes_come_from_flow_module(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(ANNUBAR_FLOW_COEFFICIENTS, 80, Decimal(400))
+    flow = annubar_sheet("80mm", inches="4").test.sprinkler_rows[0].flow_l_per_min
+    assert flow.value == Decimal(800)
 
 
 def test_missing_table_and_columns_are_flagged() -> None:
