@@ -345,6 +345,54 @@ def test_every_flag_names_field_rule_and_observed_value(hydrant_rules: RuleSet) 
         assert flag.observed is not None
 
 
+def range_rules(tmp_path: Path, bounds: str) -> RuleSet:
+    path = tmp_path / "range.toml"
+    path.write_text(RANGE_RULE + bounds, encoding="utf-8")
+    return load_rules(path)
+
+
+def static_flags(result: CheckResult, code: str) -> list[Flag]:
+    return [flag for flag in by_code(result, code) if flag.field == "report.static_pressure"]
+
+
+@pytest.mark.parametrize(
+    ("bounds", "unset"),
+    [("min_value = 100\n", "maximum"), ("max_value = 900\n", "minimum")],
+)
+def test_one_sided_range_reports_the_unset_bound(tmp_path: Path, bounds: str, unset: str) -> None:
+    result = run(hydrant(), range_rules(tmp_path, bounds))
+    (flag,) = static_flags(result, "THRESHOLD_NOT_SET")
+    assert f"no {unset} set yet" in flag.message
+    assert flag.observed == "600 kPa"
+    assert not static_flags(result, "OUT_OF_RANGE")
+
+
+@pytest.mark.parametrize(
+    ("bounds", "unset"),
+    [("min_value = 700\n", "maximum"), ("max_value = 500\n", "minimum")],
+)
+def test_one_sided_range_outside_the_set_bound_reports_both(
+    tmp_path: Path, bounds: str, unset: str
+) -> None:
+    result = run(hydrant(), range_rules(tmp_path, bounds))
+    assert len(static_flags(result, "OUT_OF_RANGE")) == 1
+    (flag,) = static_flags(result, "THRESHOLD_NOT_SET")
+    assert f"no {unset} set yet" in flag.message
+
+
+def test_range_with_no_bounds_reports_one_threshold_not_set(tmp_path: Path) -> None:
+    result = run(hydrant(), range_rules(tmp_path, ""))
+    (flag,) = static_flags(result, "THRESHOLD_NOT_SET")
+    assert "no threshold set yet" in flag.message
+    assert not static_flags(result, "OUT_OF_RANGE")
+
+
+def test_range_with_both_bounds_reports_no_threshold_not_set(tmp_path: Path) -> None:
+    result = run(hydrant(), range_rules(tmp_path, "min_value = 100\nmax_value = 900\n"))
+    assert not static_flags(result, "THRESHOLD_NOT_SET")
+    assert not static_flags(result, "OUT_OF_RANGE")
+
+
 # --- Sprinkler ----------------------------------------------------------------------------------
 
 

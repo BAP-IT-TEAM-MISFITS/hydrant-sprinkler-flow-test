@@ -55,10 +55,11 @@ docs/       architecture.md
   flag with its field, rule id and observed value, and the outcome of each rule. Checks: required
   fields, values that could not be read, values below zero, flowing pressure above static unless
   "with pump", numeric bounds, photo count, blur score and photo subject. A threshold nobody has
-  set yet is reported with the observed value as `THRESHOLD_NOT_SET`, never as a pass. Photo rules
-  on the Sprinkler Flow Testing Sheet (no photo section) are `NOT_APPLICABLE`. The photo subject
-  check is a stub that reports `UNCHECKED` ("Gemini check disabled") and only runs on photos the
-  blur check did not flag. Ian approves complete or incomplete; the check only advises.
+  set yet, including the unset side of a range with only one bound, is reported with the
+  observed value as `THRESHOLD_NOT_SET`, never as a pass. Photo rules on the Sprinkler Flow
+  Testing Sheet (no photo section) are `NOT_APPLICABLE`. The photo subject check is a stub that
+  reports `UNCHECKED` ("Gemini check disabled") and only runs on photos the blur check did not
+  flag. Ian approves complete or incomplete; the check only advises.
 - **Step 22 intake and filing:** reads a local drop folder of exported `.eml` and `.pdf` files
   (never the live inbox, and never writes to the folder). Each PDF attachment, including those in
   forwarded messages, is classified by its printed form title as `HYDRANT`, `SPRINKLER`,

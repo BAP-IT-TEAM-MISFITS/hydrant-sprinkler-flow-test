@@ -295,14 +295,14 @@ def _flag(rule: Rule, code: str, field: str, observed: str, message: str) -> Fla
     )
 
 
-def _threshold_not_set(rule: Rule, field: str, observed: str) -> Flag:
+def _threshold_not_set(rule: Rule, field: str, observed: str, bound: str = "threshold") -> Flag:
     return Flag(
         code=THRESHOLD_NOT_SET,
         severity=Severity.ADVISORY,
         field=field,
         rule_id=rule.id,
         observed=observed,
-        message=f"{rule.label}: no threshold set yet, so this is reported, not passed",
+        message=f"{rule.label}: no {bound} set yet, so this is reported, not passed",
     )
 
 
@@ -344,10 +344,15 @@ def _in_range(rule: RangeRule, test: FlowTest) -> list[Flag]:
             observed = f"{_number(part.value)} {part.unit or ''}".strip()
             if rule.min_value is None and rule.max_value is None:
                 flags.append(_threshold_not_set(rule, field, observed))
-            elif (rule.min_value is not None and part.value < rule.min_value) or (
+                continue
+            if (rule.min_value is not None and part.value < rule.min_value) or (
                 rule.max_value is not None and part.value > rule.max_value
             ):
                 flags.append(_flag(rule, OUT_OF_RANGE, field, observed, "value is out of range"))
+            if rule.min_value is None:
+                flags.append(_threshold_not_set(rule, field, observed, "minimum"))
+            elif rule.max_value is None:
+                flags.append(_threshold_not_set(rule, field, observed, "maximum"))
     return flags
 
 
