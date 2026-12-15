@@ -17,13 +17,17 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 | M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done |
 | M4 | Step 22 intake and filing from a drop folder, JSON ledger and state machine | Done |
 | M5 | Reading the whole form PDF into a FlowTest; step 24 incomplete-form draft | Done |
-| M6 | Step 25 graphing-sheet pre-fill: JSON payload and CSV paste block | Done, awaiting commit approval |
+| M6 | Step 25 graphing-sheet pre-fill: JSON payload and CSV paste block | Done |
+| M7 | The `hsft` command line; Gemini flag read (off by default) | Done, awaiting commit approval |
+| M8 | Gemini photo subject checker behind `HSFT_GEMINI_PHOTO_CHECK` (fake client tests only) | Next |
+| Shadow run | Forms Ian exports, compared with his own call | After M8, when the export is in place |
+| M9 | Docker | Deferred until after the pilot |
 
 ## Structure
 
 ```text
 src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject,
-            config, pdf_text, forms, messages, filing, ledger, intake, extract, drafts, prefill
+            config, pdf_text, forms, messages, filing, ledger, intake, extract, drafts, prefill, cli
 rules/      hydrant.toml, sprinkler.toml: completeness rules (PROPOSED_UNCONFIRMED)
 mappings/   curves.toml: which readings make which supply curve; prefill.toml: where each
             value goes in Ian's graphing workbooks (both PROPOSED_UNCONFIRMED)
@@ -119,6 +123,28 @@ outside the repository working tree.
 | `HSFT_DRAFT_CC_DEFAULT` | Comma-separated Cc addresses always on the draft |
 | `HSFT_INTAKE_SENDERS` | Comma-separated substrings of the flow test sender address |
 | `HSFT_INTAKE_SUBJECTS` | Comma-separated substrings of the flow test subject |
+| `HSFT_GEMINI_PHOTO_CHECK` | `true` turns on the Gemini photo check (M8). Unset or `false` (the default) uses the stub, which checks nothing; until M8, `true` is refused |
+
+## Command line
+
+Run from the checkout, with the variables above set (folders outside the repository):
+
+```powershell
+uv run hsft intake                 # step 22: file the forms in the drop folder
+uv run hsft status                 # every form in the ledger and its state
+uv run hsft check <form>           # step 23: completeness flags and suggestion
+uv run hsft decide <form> --complete --reviewer Ian     # or --incomplete: Ian's call
+uv run hsft draft <form> --cea "Name <name@company>"    # step 24: local draft, never sent
+uv run hsft prefill <form>         # step 25: JSON and CSV paste block, plus the step 27 suggestion
+uv run hsft rules print            # rule and mapping tables for Ian's review
+```
+
+`<form>` is the filed name, or the start of the sha256 (8 or more characters) from `hsft status`.
+Errors print `error: ...` and exit with code 1; a missing option exits with code 2. `check` moves a
+filed form to `CHECKED` and shows the result again on later runs without changing the state.
+`decide` refuses a form that has not been checked or is already decided. `draft` writes nothing
+when the check suggests complete, unless Ian decided incomplete. `prefill` refuses a form without a
+recorded complete decision, and can be run again after it.
 
 ## Rule tables
 

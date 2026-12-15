@@ -17,8 +17,8 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.curves` | Loads `mappings/curves.toml` and turns a `FlowTest` into supply curves: sprinkler sheet columns become curves with flow from inches of mercury; report templates give one curve from static pressure at zero flow to the Result point. Reports whether Ian has confirmed the mapping. |
 | `hsft.checks` | Step 23 completeness engine. Loads `rules/*.toml` (rule kinds: required, readable, non_negative, range, flowing_not_above_static, min_photos, blur, photo_subject), runs the rules that apply to the form's template, and returns a `CheckResult`: suggestion, flags, per-rule outcome (OK, FLAGGED, NOT_APPLICABLE) and per-photo blur score and subject status. Unset thresholds give `THRESHOLD_NOT_SET`. Subject checks run last, only on photos not flagged blurry. |
 | `hsft.blur` | Photo sharpness score: variance of the 4-neighbour Laplacian of the grey-level image (Pillow, numpy). |
-| `hsft.photo_subject` | `PhotoSubjectChecker` protocol and `StubSubjectChecker`, which always answers `UNCHECKED` with no network. |
-| `hsft.config` | Reads settings from environment variable names: folders and the intake sender and subject patterns. |
+| `hsft.photo_subject` | `PhotoSubjectChecker` protocol, `StubSubjectChecker` (always `UNCHECKED`, no network) and `photo_checker_from_env`, which gives the stub unless `HSFT_GEMINI_PHOTO_CHECK` is true (refused until M8). |
+| `hsft.config` | Reads settings from environment variable names: folders, the intake sender and subject patterns and the Gemini flag. Finds the checkout's `rules/` and `mappings/`, and refuses folders inside the repository. |
 | `hsft.messages` | `MessageSource` interface and `DirectoryMessageSource`: `.eml` and `.pdf` files from a drop folder, read only, in file name order; attachments of forwarded messages included. |
 | `hsft.pdf_text` | The text layer of a PDF as lines of positioned words (pdfplumber). No OCR. |
 | `hsft.forms` | Printed form titles and field labels per template; classification words; header values (job number, site, date) read to the right of their label, up to the next known label. A label not found is a flag. |
@@ -27,6 +27,7 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.intake` | Step 22: classify each PDF, file flow forms, record entries, and return an `IntakeReport` (action, reason and flags per item). |
 | `hsft.extract` | `FormExtractor` interface and `PdfFormExtractor`: a filed PDF to a `FlowTest`, its flags and photo bytes. Labelled values per template, the sprinkler sheet table by column under its headings, photos rendered at 150 dpi (images under 72 pt left out), unlabelled text on the sprinkler test report kept as INFO. |
 | `hsft.prefill` | Step 25: loads `mappings/prefill.toml` and builds the pre-fill payload for a form with a recorded complete decision: header values, readings in the sheet's column order and units, demand points, flags for blanks, sheet fields not on the form, form values not in the sheet. Writes JSON and a CSV paste block. Never writes into a workbook. |
+| `hsft.cli` | The `hsft` command (Typer): intake, status, check, decide, draft, prefill, rules print. Reads settings from the environment, refuses folders inside the repository, finds a form by filed name or sha256 prefix, refuses a filed copy whose hash has changed, and saves the ledger after each state change. |
 | `hsft.drafts` | Step 24: renders the incomplete-form draft from a ledger entry and a `CheckResult`, and writes the `.eml` (`X-Unsent: 1`) and `.md` preview. No send path. |
 
 ## Data flow (current)
@@ -42,6 +43,7 @@ filed PDF -> hsft.extract (PdfFormExtractor) -> FlowTest + flags + photo bytes -
 ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.eml + *.md
 ledger entry (complete decision) + extraction + mappings/prefill.toml -> hsft.prefill
   -> out/prefill/*-prefill.json + *-prefill.csv
+hsft (cli) -> each step above, with the ledger saved after every state change
 ```
 
 ## Configuration files
@@ -65,6 +67,7 @@ ledger entry (complete decision) + extraction + mappings/prefill.toml -> hsft.pr
 | `HSFT_DRAFT_CC_DEFAULT` | `hsft.drafts` | Draft Cc addresses |
 | `HSFT_INTAKE_SENDERS` | `hsft.config` | Sender substrings |
 | `HSFT_INTAKE_SUBJECTS` | `hsft.config` | Subject substrings |
+| `HSFT_GEMINI_PHOTO_CHECK` | `hsft.config` | Gemini photo check flag, default false |
 
 No values are stored in the repository; `.env.example` lists the names with empty values.
 

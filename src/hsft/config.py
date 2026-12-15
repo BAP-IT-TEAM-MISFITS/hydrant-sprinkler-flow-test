@@ -14,6 +14,7 @@ HSFT_DRAFT_TO = "HSFT_DRAFT_TO"
 HSFT_DRAFT_CC_DEFAULT = "HSFT_DRAFT_CC_DEFAULT"
 HSFT_INTAKE_SENDERS = "HSFT_INTAKE_SENDERS"
 HSFT_INTAKE_SUBJECTS = "HSFT_INTAKE_SUBJECTS"
+HSFT_GEMINI_PHOTO_CHECK = "HSFT_GEMINI_PHOTO_CHECK"
 
 
 class ConfigError(ValueError):
@@ -50,3 +51,31 @@ def directory_from_env(environ: Mapping[str, str], name: str) -> Path:
     if not value:
         raise ConfigError(f"environment variable {name} is not set")
     return Path(value)
+
+
+def project_root() -> Path:
+    """The checkout holding rules/ and mappings/. The CLI runs from the checkout (uv run hsft)."""
+    root = Path(__file__).resolve().parents[2]
+    if not ((root / "rules").is_dir() and (root / "mappings").is_dir()):
+        raise ConfigError(
+            "rules/ and mappings/ were not found; run hsft from the project checkout (uv run hsft)"
+        )
+    return root
+
+
+def outside_repository(folder: Path, name: str) -> Path:
+    """Forms, state and output hold real data in the shadow run, so they never live in the repo."""
+    resolved = folder.resolve()
+    if resolved.is_relative_to(project_root()):
+        raise ConfigError(f"{name} must be a folder outside the repository working tree")
+    return resolved
+
+
+def gemini_photo_check(environ: Mapping[str, str]) -> bool:
+    """Off unless HSFT_GEMINI_PHOTO_CHECK is exactly true (any case). Unset means false."""
+    value = environ.get(HSFT_GEMINI_PHOTO_CHECK, "").strip().lower()
+    if value in {"", "false"}:
+        return False
+    if value == "true":
+        return True
+    raise ConfigError(f"{HSFT_GEMINI_PHOTO_CHECK} must be true or false")

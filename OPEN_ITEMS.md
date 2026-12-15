@@ -36,3 +36,6 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 29 | Which pressure goes in the hydrant Flow row. | The Result pressure, as in the curve; the flowing pressure is listed in `not_in_sheet`. | Ian |
 | 30 | Sheet columns with no form value (Town Mains suction, pump 2 RPM) and form columns with no sheet column (pump suctions, engine temp, oil pressure, the written flow rate). | Left blank and listed in `not_on_form` / `not_in_sheet`. | Ian |
 | 31 | Hydrant pressures noted "with pump". | Placed under pump 1 instead of Towns Main. | Ian |
+| 32 | Where the CLI finds `rules/` and `mappings/`. | In the project checkout (`uv run hsft`); packaging them comes with M9 Docker. | Macky |
+| 33 | Who may record a decision with `hsft decide`. | Anyone running the CLI, with the reviewer name typed in (free text, not checked against a list); the pilot records Ian's call. | Macky |
+| 34 | Re-running `hsft check` after a rule change. | Shows the new result but keeps the suggestion recorded at the first check; the ledger history is not rewritten. | Ian |

@@ -32,6 +32,7 @@ src/hsft/
   extract.py   FormExtractor; PdfFormExtractor reads a filed PDF into a FlowTest, flags, photos
   drafts.py    step 24: incomplete-form draft as an unsent .eml and a .md preview; never sends
   prefill.py   step 25: pre-fill JSON and CSV paste block via mappings/prefill.toml; no workbook writes
+  cli.py       the hsft command (Typer): intake, status, check, decide, draft, prefill, rules print
 rules/
   hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/
@@ -62,6 +63,7 @@ uv run pytest
 uv run mypy
 uv run ruff check
 uv run ruff format --check
+uv run hsft --help    # commands need the HSFT_* folders set, outside the repository
 ```
 
 ## Restrictions

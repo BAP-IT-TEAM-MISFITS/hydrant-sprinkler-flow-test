@@ -9,8 +9,12 @@ dependencies = [
     "pdfplumber>=0.11,<0.12",
     "pillow>=11,<13",
     "pydantic>=2.10,<3",
+    "typer>=0.15,<1",
     "tzdata>=2025.1",
 ]
+
+[project.scripts]
+hsft = "hsft.cli:app"
 
 [dependency-groups]
 dev = [

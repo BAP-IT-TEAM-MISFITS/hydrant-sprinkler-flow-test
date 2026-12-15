@@ -5,13 +5,19 @@ from pathlib import Path
 import pytest
 
 from hsft.config import (
+    HSFT_GEMINI_PHOTO_CHECK,
     HSFT_INBOX_DIR,
     HSFT_INTAKE_SENDERS,
     HSFT_INTAKE_SUBJECTS,
+    HSFT_VAR_DIR,
     ConfigError,
     IntakePatterns,
     directory_from_env,
+    gemini_photo_check,
+    outside_repository,
+    project_root,
 )
+from hsft.photo_subject import StubSubjectChecker, photo_checker_from_env
 from tests._scan import REPO_ROOT
 
 
@@ -55,3 +61,40 @@ def test_env_example_lists_names_with_empty_values() -> None:
     assert all(line.endswith("=") for line in entries)
     names = {line.removesuffix("=") for line in entries}
     assert {HSFT_INBOX_DIR, HSFT_INTAKE_SENDERS, HSFT_INTAKE_SUBJECTS} <= names
+
+
+def test_project_root_holds_rules_and_mappings() -> None:
+    root = project_root()
+    assert root == REPO_ROOT
+    assert (root / "rules").is_dir()
+    assert (root / "mappings").is_dir()
+
+
+def test_folder_inside_the_repository_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="outside the repository"):
+        outside_repository(REPO_ROOT / "var", HSFT_VAR_DIR)
+    assert outside_repository(tmp_path, HSFT_VAR_DIR) == tmp_path.resolve()
+
+
+@pytest.mark.parametrize(
+    ("value", "enabled"),
+    [(None, False), ("", False), ("false", False), (" FALSE ", False), ("true", True)],
+)
+def test_gemini_photo_check_defaults_to_off(value: str | None, enabled: bool) -> None:
+    environ = {} if value is None else {HSFT_GEMINI_PHOTO_CHECK: value}
+    assert gemini_photo_check(environ) is enabled
+
+
+@pytest.mark.parametrize("value", ["yes", "1", "on", "maybe"])
+def test_gemini_photo_check_accepts_only_true_or_false(value: str) -> None:
+    with pytest.raises(ConfigError, match=HSFT_GEMINI_PHOTO_CHECK):
+        gemini_photo_check({HSFT_GEMINI_PHOTO_CHECK: value})
+
+
+def test_default_config_builds_the_stub_checker() -> None:
+    assert isinstance(photo_checker_from_env({}), StubSubjectChecker)
+
+
+def test_enabled_gemini_check_is_refused_until_it_exists() -> None:
+    with pytest.raises(ConfigError, match="M8"):
+        photo_checker_from_env({HSFT_GEMINI_PHOTO_CHECK: "true"})
