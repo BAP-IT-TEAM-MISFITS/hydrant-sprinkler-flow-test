@@ -72,6 +72,7 @@ SHEET_FIELDS: Final[dict[str, tuple[str, ...]]] = {
     "site": ("Site",),
     "test_date": ("Date",),
     "annubar_mm": ("Annubar size",),
+    "probe": ("Probe",),
     "pumps": ("Pumps",),
     "duty": ("Duty requirements (L/M @ KPA)",),
 }
@@ -281,7 +282,13 @@ class PdfFormExtractor:
             rows, table_flags = _read_table(pdf, annubar)
             flags.extend((*annubar_flags, *pump_flags, *table_flags))
             test = FlowTest.model_validate(
-                {**common, "annubar_mm": annubar, "pumps": pumps, "sprinkler_rows": rows}
+                {
+                    **common,
+                    "annubar_mm": annubar,
+                    "probe": _text(raw["probe"]),
+                    "pumps": pumps,
+                    "sprinkler_rows": rows,
+                }
             )
         else:
             report, report_flags = self._report(raw)

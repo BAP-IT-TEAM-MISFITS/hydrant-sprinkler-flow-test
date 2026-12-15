@@ -16,15 +16,17 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 | M2 | Step 27 pass or fail suggestion and the column-to-curve mapping | Done |
 | M3 | Step 23 completeness check: rules as data, blur score, photo subject checker stub | Done |
 | M4 | Step 22 intake and filing from a drop folder, JSON ledger and state machine | Done |
-| M5 | Reading the whole form PDF into a FlowTest; step 24 incomplete-form draft | Done, awaiting commit approval |
+| M5 | Reading the whole form PDF into a FlowTest; step 24 incomplete-form draft | Done |
+| M6 | Step 25 graphing-sheet pre-fill: JSON payload and CSV paste block | Done, awaiting commit approval |
 
 ## Structure
 
 ```text
 src/hsft/   models, units, parsing, flow, verdict, curves, checks, blur, photo_subject,
-            config, pdf_text, forms, messages, filing, ledger, intake, extract, drafts
+            config, pdf_text, forms, messages, filing, ledger, intake, extract, drafts, prefill
 rules/      hydrant.toml, sprinkler.toml: completeness rules (PROPOSED_UNCONFIRMED)
-mappings/   curves.toml: which readings make which supply curve (PROPOSED_UNCONFIRMED)
+mappings/   curves.toml: which readings make which supply curve; prefill.toml: where each
+            value goes in Ian's graphing workbooks (both PROPOSED_UNCONFIRMED)
 fixtures/synthetic/  text specs of synthetic forms and the synthetic mailbox (made-up values)
 tests/      unit tests and repository guards
 docs/       architecture.md
@@ -79,6 +81,14 @@ docs/       architecture.md
   `HSFT_DRAFT_TO` and `HSFT_DRAFT_CC_DEFAULT`; the CEA is given per form, otherwise the draft says
   "Cc: CEA - to be added by Ian". The subject carries the job number, kind and date, never the
   site. Nothing is sent.
+- **Step 25 pre-fill:** for a form whose complete decision is recorded (refused otherwise),
+  writes `<HSFT_OUT_DIR>/prefill/<name>-prefill.json` and a CSV paste block of the readings in the
+  column order of Ian's graphing workbook (sprinkler: pasted at A16, flow in L/min; hydrant: Static
+  and Flow rows pasted at E11, flow in L/s), plus the header values and demand points to type in.
+  The tool never writes into Ian's workbook. Blank source values stay blank and are listed in
+  `flags` with the reason (a blank Result is `RESULT_BLANK`); the sheet fields the form has no
+  value for are listed in `not_on_form`, and form values the sheet has no column for in
+  `not_in_sheet`.
 
 ## State machine
 
@@ -104,7 +114,7 @@ outside the repository working tree.
 | `HSFT_INBOX_DIR` | Drop folder of exported `.eml` and `.pdf` files (read only) |
 | `HSFT_STORE_DIR` | Where filed forms are copied |
 | `HSFT_VAR_DIR` | Local state: the JSON ledger |
-| `HSFT_OUT_DIR` | Generated output; drafts go to `drafts/` |
+| `HSFT_OUT_DIR` | Generated output: `drafts/` and `prefill/` |
 | `HSFT_DRAFT_TO` | Comma-separated To addresses of the incomplete-form draft |
 | `HSFT_DRAFT_CC_DEFAULT` | Comma-separated Cc addresses always on the draft |
 | `HSFT_INTAKE_SENDERS` | Comma-separated substrings of the flow test sender address |
@@ -117,6 +127,7 @@ outside the repository working tree.
 | `rules/hydrant.toml` | Completeness rules for the hydrant report |
 | `rules/sprinkler.toml` | Completeness rules for the sprinkler sheet and the sprinkler test report |
 | `mappings/curves.toml` | Which readings make which supply curve |
+| `mappings/prefill.toml` | Where each form value goes in Ian's graphing workbooks (from the headers of his sample workbooks) |
 
 Every rule and section stays `PROPOSED_UNCONFIRMED` until Ian confirms it. Thresholds Ian has not
 given are left out of the files (TOML has no null). Open questions are in `OPEN_ITEMS.md`.

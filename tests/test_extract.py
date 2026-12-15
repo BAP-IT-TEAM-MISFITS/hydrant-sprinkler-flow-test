@@ -165,6 +165,7 @@ def test_sheet_header(sheet: Extraction) -> None:
         True,
     )
     assert test.report is None
+    assert test.probe == "1"
     assert test.photos == ()
     assert test.duty.flow.value == Decimal(500)
     assert test.duty.pressure.value == Decimal(300)

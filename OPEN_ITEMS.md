@@ -31,3 +31,8 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 24 | Should advisory items appear in the incomplete-form email? | No: the email lists blocking items only. | Ian |
 | 25 | Draft recipients (`HSFT_DRAFT_TO`), including which Stefan. | Not set: the draft says "To: to be added by Ian". The greeting uses the first names in the configured addresses. | Macky |
 | 26 | How the Pumps field is filled in on the sheet. | Yes / no, or a number of pumps (0 means none); anything else is a flag. | Ian |
+| 27 | Pre-fill layout (`mappings/prefill.toml`). | Taken from the header cells of Ian's sample workbooks: sprinkler readings at A16:H, hydrant Static and Flow rows at E11:L12, demand points at J16:K17 and M11:N12. | Ian |
+| 28 | Sprinkler sheet column B (flow) is a formula in Ian's workbook. | The paste block includes the calculated flow (same formula, 2 decimals), which replaces the formula if pasted over it. | Ian |
+| 29 | Which pressure goes in the hydrant Flow row. | The Result pressure, as in the curve; the flowing pressure is listed in `not_in_sheet`. | Ian |
+| 30 | Sheet columns with no form value (Town Mains suction, pump 2 RPM) and form columns with no sheet column (pump suctions, engine temp, oil pressure, the written flow rate). | Left blank and listed in `not_on_form` / `not_in_sheet`. | Ian |
+| 31 | Hydrant pressures noted "with pump". | Placed under pump 1 instead of Towns Main. | Ian |

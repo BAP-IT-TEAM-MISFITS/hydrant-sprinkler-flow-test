@@ -172,6 +172,7 @@ class FlowTest(Record):
     report: ReportReadings | None = None
     sprinkler_rows: tuple[SprinklerRow, ...] = ()
     annubar_mm: int | None = Field(default=None, description="Annubar size")
+    probe: str | None = Field(default=None, description="Probe")
     pumps: bool | None = Field(default=None, description="Pumps")
     photos: tuple[Photo, ...] = ()
     unlabelled_entries: tuple[str, ...] = ()

@@ -26,6 +26,7 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.ledger` | The state machine and the JSON ledger: explicit transitions, decisions with reviewer and Sydney time, atomic save only when changed. |
 | `hsft.intake` | Step 22: classify each PDF, file flow forms, record entries, and return an `IntakeReport` (action, reason and flags per item). |
 | `hsft.extract` | `FormExtractor` interface and `PdfFormExtractor`: a filed PDF to a `FlowTest`, its flags and photo bytes. Labelled values per template, the sprinkler sheet table by column under its headings, photos rendered at 150 dpi (images under 72 pt left out), unlabelled text on the sprinkler test report kept as INFO. |
+| `hsft.prefill` | Step 25: loads `mappings/prefill.toml` and builds the pre-fill payload for a form with a recorded complete decision: header values, readings in the sheet's column order and units, demand points, flags for blanks, sheet fields not on the form, form values not in the sheet. Writes JSON and a CSV paste block. Never writes into a workbook. |
 | `hsft.drafts` | Step 24: renders the incomplete-form draft from a ledger entry and a `CheckResult`, and writes the `.eml` (`X-Unsent: 1`) and `.md` preview. No send path. |
 
 ## Data flow (current)
@@ -39,6 +40,8 @@ drop folder -> DirectoryMessageSource -> PDF attachments -> hsft.pdf_text -> hsf
   -> hsft.intake -> LocalFileStore (filed copy) + Ledger (RECEIVED / FILED) -> IntakeReport
 filed PDF -> hsft.extract (PdfFormExtractor) -> FlowTest + flags + photo bytes -> hsft.checks
 ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.eml + *.md
+ledger entry (complete decision) + extraction + mappings/prefill.toml -> hsft.prefill
+  -> out/prefill/*-prefill.json + *-prefill.csv
 ```
 
 ## Configuration files
@@ -46,6 +49,7 @@ ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.em
 | File | Content | Status |
 |---|---|---|
 | `mappings/curves.toml` | Which readings make which supply curve | `PROPOSED_UNCONFIRMED` |
+| `mappings/prefill.toml` | Pre-fill layout of Ian's graphing workbooks | `PROPOSED_UNCONFIRMED` |
 | `rules/hydrant.toml` | Completeness rules, hydrant report | `PROPOSED_UNCONFIRMED` |
 | `rules/sprinkler.toml` | Completeness rules, sprinkler sheet and sprinkler test report | `PROPOSED_UNCONFIRMED` |
 
@@ -56,7 +60,7 @@ ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.em
 | `HSFT_INBOX_DIR` | `hsft.config` | Drop folder (read only) |
 | `HSFT_STORE_DIR` | `hsft.config` | Filed copies |
 | `HSFT_VAR_DIR` | `hsft.config` | JSON ledger |
-| `HSFT_OUT_DIR` | `hsft.config` | Generated output (drafts) |
+| `HSFT_OUT_DIR` | `hsft.config` | Generated output (drafts, pre-fill) |
 | `HSFT_DRAFT_TO` | `hsft.drafts` | Draft To addresses |
 | `HSFT_DRAFT_CC_DEFAULT` | `hsft.drafts` | Draft Cc addresses |
 | `HSFT_INTAKE_SENDERS` | `hsft.config` | Sender substrings |

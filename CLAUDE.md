@@ -31,10 +31,12 @@ src/hsft/
   intake.py    step 22: classify, file, record; returns an IntakeReport
   extract.py   FormExtractor; PdfFormExtractor reads a filed PDF into a FlowTest, flags, photos
   drafts.py    step 24: incomplete-form draft as an unsent .eml and a .md preview; never sends
+  prefill.py   step 25: pre-fill JSON and CSV paste block via mappings/prefill.toml; no workbook writes
 rules/
   hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/
   curves.toml  column-to-curve mapping, PROPOSED_UNCONFIRMED until Ian confirms
+  prefill.toml workbook layout for the pre-fill, PROPOSED_UNCONFIRMED until Ian confirms
 OPEN_ITEMS.md  unconfirmed assumptions and who must answer them
 fixtures/synthetic/  text specs only; tests build PDFs and .eml files from them at test time
 tests/
