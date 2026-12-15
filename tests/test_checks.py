@@ -1,6 +1,7 @@
 """D. Step 23 completeness check: rules are data, flags only, Ian decides."""
 
 import hashlib
+import re
 from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
@@ -10,9 +11,17 @@ import pytest
 from hsft.blur import blur_score
 from hsft.checks import (
     PROPOSED_UNCONFIRMED,
+    BlurRule,
     CheckResult,
     CompletenessSuggestion,
+    FlowingNotAboveStaticRule,
+    MinPhotosRule,
+    NonNegativeRule,
     OutcomeStatus,
+    PhotoSubjectRule,
+    RangeRule,
+    ReadableRule,
+    RequiredRule,
     RuleSet,
     check_completeness,
     load_rules,
@@ -155,6 +164,58 @@ def test_unknown_field_in_rules_is_rejected(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match=r"report\.colour"):
         load_rules(path)
+
+
+RANGE_RULE = (
+    'form = "hydrant"\ntemplates = ["HYDRANT_REPORT"]\n[[rules]]\nid = "x"\nkind = "range"\n'
+    'field = "report.static_pressure"\nlabel = "x"\nseverity = "ADVISORY"\n'
+    'status = "PROPOSED_UNCONFIRMED"\n'
+)
+
+
+def test_range_bounds_load_as_min_value_and_max_value(tmp_path: Path) -> None:
+    path = tmp_path / "rules.toml"
+    path.write_text(RANGE_RULE + "min_value = 100\nmax_value = 900\n", encoding="utf-8")
+    (rule,) = load_rules(path).rules
+    assert isinstance(rule, RangeRule)
+    assert (rule.min_value, rule.max_value) == (Decimal(100), Decimal(900))
+
+
+def test_unknown_range_bound_key_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "rules.toml"
+    path.write_text(RANGE_RULE + "min_kpa = 100\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="min_kpa"):
+        load_rules(path)
+
+
+RULE_MODELS = (
+    RequiredRule,
+    ReadableRule,
+    NonNegativeRule,
+    RangeRule,
+    FlowingNotAboveStaticRule,
+    MinPhotosRule,
+    BlurRule,
+    PhotoSubjectRule,
+)
+
+
+@pytest.mark.parametrize("name", ["hydrant.toml", "sprinkler.toml"])
+def test_rule_file_comments_name_real_keys(name: str) -> None:
+    known = {key for model in RULE_MODELS for key in model.model_fields}
+    comments = [
+        line
+        for line in (REPO_ROOT / "rules" / name).read_text(encoding="utf-8").splitlines()
+        if line.lstrip().startswith("#")
+    ]
+    named = {
+        key
+        for line in comments
+        for match in re.finditer(r"\bAdd (\w+)(?: and/or (\w+))?", line)
+        for key in match.groups()
+        if key
+    }
+    assert named <= known, f"{name} comments name unknown keys: {sorted(named - known)}"
 
 
 def test_rules_for_another_kind_are_refused(sprinkler_rules: RuleSet) -> None:

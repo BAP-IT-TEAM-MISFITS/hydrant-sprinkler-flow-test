@@ -205,7 +205,7 @@ label = "Pressure at hydrant (flowing)"
 severity = "BLOCKING"
 status = "PROPOSED_UNCONFIRMED"
 
-# Numeric bounds are not known. Add min_kpa and/or max_kpa once Ian gives them.
+# Numeric bounds are not known. Add min_value and/or max_value (kPa) once Ian gives them.
 [[rules]]
 id = "hyd.range.static"
 kind = "range"
