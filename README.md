@@ -94,10 +94,11 @@ docs/       architecture.md
   stacked over several (pressures in kPa and flow in L/M as the headings say); a reading belongs to
   the row whose number is level with it (within 6 points), one between two rows is a flag, and
   printed rows left empty are skipped, with flow from inches of mercury by `hsft.flow` (50 mm
-  annubar only today). Photos are rendered from the page; images under 72 points a side (logos) are
-  left out. On the sprinkler test report, text with no label (such as a technician's "PASS") is kept
-  as an unlabelled entry and never used. A label, column or value that cannot be read is a flag;
-  nothing is guessed.
+  annubar only today). Photos are rendered from the page; images under 72 points a side (logos), and
+  the same image at the same place on more than one page (a GoFormz logo or badge), are left out. On
+  the sprinkler test report, text with no label (such as a technician's "PASS") is kept as an
+  unlabelled entry and never used. A label, column or value that cannot be read is a flag; nothing
+  is guessed.
 - **Step 24 draft:** when the check suggests incomplete, writes an unsent email draft (`.eml`
   with `X-Unsent: 1`) and a `.md` preview to `<HSFT_OUT_DIR>/drafts/`. The body starts with
   "DRAFT - NOT SENT - needs Ian's approval", lists each blocking item once (field, what was seen,

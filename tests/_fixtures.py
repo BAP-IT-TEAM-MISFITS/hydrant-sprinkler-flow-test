@@ -183,6 +183,24 @@ def placed_pdf(pages: list[list[Placed]], boxes: list[TickBox] | None = None) ->
     return buffer.getvalue()
 
 
+# (x, top, side, seed): a square noise image; the same seed is the same image.
+PlacedImage = tuple[float, float, float, int]
+
+
+def images_pdf(pages: list[list[PlacedImage]]) -> bytes:
+    """Pages of images at exact positions, to copy GoFormz page furniture (a logo and a badge
+    repeated on every page) around the photos."""
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    for items in pages:
+        for x, top, side, seed in items:
+            image = ImageReader(io.BytesIO(noise_png(seed, size=32)))
+            page.drawImage(image, x, A4[1] - top - side, side, side)
+        page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
 def printed(x: float, top: float, text: str, size: float = 8) -> Placed:
     return (x, top, text, PRINTED_FONT, size)
 

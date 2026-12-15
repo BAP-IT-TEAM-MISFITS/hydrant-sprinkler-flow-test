@@ -1,5 +1,6 @@
 """The text layer of a PDF, as lines of positioned words (pdfplumber). No OCR."""
 
+import hashlib
 import io
 from typing import Any, Final
 
@@ -175,17 +176,32 @@ def read_pdf_text(data: bytes) -> PdfText:
     return PdfText(lines=tuple(lines), boxes=tuple(boxes))
 
 
+def _image_key(image: dict[str, Any]) -> tuple[int, int, int, int, str]:
+    """Where an image sits (whole points) and a hash of its bytes."""
+    content = hashlib.sha256(image["stream"].get_rawdata() or b"").hexdigest()
+    place = (image["x0"], image["top"], image["width"], image["height"])
+    x0, top, width, height = (round(float(value)) for value in place)
+    return x0, top, width, height, content
+
+
 def read_pdf_photos(data: bytes) -> tuple[bytes, ...]:
-    """Each photo on the pages, top to bottom and left to right, rendered as PNG bytes."""
+    """Each photo on the pages, top to bottom and left to right, rendered as PNG bytes. Images
+    under MIN_PHOTO_POINTS a side are left out, and so is page furniture: the same image at the
+    same place on more than one page (a GoFormz logo or badge)."""
     photos: list[bytes] = []
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
+            pages_with: dict[tuple[int, int, int, int, str], set[int]] = {}
+            for number, page in enumerate(pdf.pages):
+                for image in page.images:
+                    pages_with.setdefault(_image_key(image), set()).add(number)
             for page in pdf.pages:
                 images = [
                     image
                     for image in page.images
                     if float(image["width"]) >= MIN_PHOTO_POINTS
                     and float(image["height"]) >= MIN_PHOTO_POINTS
+                    and len(pages_with[_image_key(image)]) < 2
                 ]
                 for image in sorted(images, key=lambda item: (item["top"], item["x0"])):
                     x0, top, x1, bottom = page.bbox

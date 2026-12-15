@@ -26,7 +26,7 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 19 | Scanned PDFs with no text layer. | `UNSURE`, no OCR in the pilot. | Ian |
 | 20 | Can an incomplete decision be reopened? | No: `DECIDED_INCOMPLETE` is final; a corrected form arrives as a new item. | Ian |
 | 21 | Report pressures written without a unit (for example "600"). | Not read: `UNIT_MISSING`, so the readable rule raises a blocking flag. kPa is not assumed. | Ian |
-| 22 | Which images on a real form are photos. | Images of at least 72 points a side count as photos; smaller ones (logos) are left out. Unproven until the shadow run. | Ian, Macky |
+| 22 | Which images on a real form are photos. | Images of at least 72 points a side count as photos; smaller ones (logos) are left out, and so is the same image at the same place on more than one page (the GoFormz logo and badge; job 449466 now gives Ian's 5 photos, 15 Dec 2026). A photo truly repeated on two pages would be left out too. Unproven beyond 449466 until the shadow run. | Ian, Macky |
 | 23 | Layout of the sprinkler sheet readings table on real PDFs. | Read by column under the printed headings, one row per printed row number; rows with no readings are skipped. Unproven until the shadow run. | Macky (GoFormz PDFs pulled by Ian's labelled job numbers), then Ian |
 | 24 | Should advisory items appear in the incomplete-form email? | No: the email lists blocking items only. | Ian |
 | 25 | Draft recipients (`HSFT_DRAFT_TO`), including which Stefan. | Not set: the draft says "To: to be added by Ian". The greeting uses the first names in the configured addresses. | Macky |

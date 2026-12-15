@@ -25,10 +25,10 @@ from hsft.flow import (
 from hsft.forms import LABEL_NOT_FOUND, read_header
 from hsft.models import FormKind, Provenance, Severity, Template
 from hsft.parsing import UNIT_MISSING
-from hsft.pdf_text import read_pdf_text
+from hsft.pdf_text import read_pdf_photos, read_pdf_text
 from hsft.photo_subject import StubSubjectChecker
 from hsft.verdict import Suggestion
-from tests._fixtures import filled, form_pdf, pdf_from_rows, placed_pdf, printed
+from tests._fixtures import filled, form_pdf, images_pdf, pdf_from_rows, placed_pdf, printed
 from tests._scan import REPO_ROOT
 
 SHEET_COLUMNS = [
@@ -118,6 +118,29 @@ def test_photos_are_extracted_without_the_logo(hydrant: Extraction) -> None:
     scores = [blur_score(hydrant.images[photo.sha256]) for photo in photos]
     assert scores[0] > scores[2]
     assert scores[1] > scores[2]
+
+
+LOGO, BADGE = (37.5, 18.8, 100.0, 90), (462.3, 711.5, 108.0, 91)
+
+
+def test_images_repeated_on_every_page_are_not_photos() -> None:
+    pdf = images_pdf(
+        [
+            [LOGO, BADGE, (56.0, 283.0, 200.0, 1)],
+            [LOGO, BADGE, (43.0, 401.0, 150.0, 2), (323.0, 401.0, 150.0, 3)],
+            [LOGO, BADGE],
+        ]
+    )
+    assert len(read_pdf_photos(pdf)) == 3
+
+
+def test_different_photos_in_the_same_place_on_two_pages_are_kept() -> None:
+    pdf = images_pdf([[(56.0, 283.0, 200.0, 1)], [(56.0, 283.0, 200.0, 2)]])
+    assert len(read_pdf_photos(pdf)) == 2
+
+
+def test_one_page_form_keeps_every_large_image() -> None:
+    assert len(read_pdf_photos(images_pdf([[LOGO, (56.0, 283.0, 200.0, 1)]]))) == 2
 
 
 def test_extraction_is_deterministic(hydrant: Extraction) -> None:
