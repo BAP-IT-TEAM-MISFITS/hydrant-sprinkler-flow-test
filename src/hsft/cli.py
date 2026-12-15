@@ -19,6 +19,7 @@ from hsft.checks import CheckResult, RuleSet, check_completeness, load_rules
 from hsft.config import (
     HSFT_INBOX_DIR,
     HSFT_OUT_DIR,
+    HSFT_SHADOW_LABELS_CSV,
     HSFT_STORE_DIR,
     HSFT_VAR_DIR,
     IntakePatterns,
@@ -26,17 +27,18 @@ from hsft.config import (
     outside_repository,
     project_root,
 )
-from hsft.curves import load_curve_mapping, suggest_for_flow_test
+from hsft.curves import CurveMapping, load_curve_mapping, suggest_for_flow_test
 from hsft.drafts import DraftConfig, render_draft, write_draft
 from hsft.extract import Extraction, PdfFormExtractor
-from hsft.filing import LocalFileStore
+from hsft.filing import JOB_UNKNOWN, LocalFileStore, job_token
 from hsft.intake import Action, run_intake
 from hsft.ledger import Ledger, LedgerEntry, State
 from hsft.messages import DirectoryMessageSource
 from hsft.models import Flag, Provenance, Template
 from hsft.photo_subject import photo_checker_from_env
 from hsft.prefill import build_prefill, load_prefill_mapping, write_prefill
-from hsft.verdict import render
+from hsft.shadow import ToolForm, counts, read_labels, score, write_shadow_report
+from hsft.verdict import Suggestion, render
 
 LEDGER_FILE = "ledger.json"
 MIN_SHA_PREFIX = 8
@@ -52,6 +54,10 @@ app = typer.Typer(
 )
 rules_app = typer.Typer(help="Completeness rules and mappings.", no_args_is_help=True)
 app.add_typer(rules_app, name="rules")
+shadow_app = typer.Typer(
+    help="Shadow run: compare the tool's suggestions with Ian's labels.", no_args_is_help=True
+)
+app.add_typer(shadow_app, name="shadow")
 
 Ref = Annotated[str, typer.Argument(help="Filed name, or the start of the sha256 (8+ characters)")]
 
@@ -111,7 +117,7 @@ def _extract(entry: LedgerEntry) -> Extraction:
         _fail(f"this form is not filed ({entry.classification}); it needs a person to look at it")
     data = (_folder(HSFT_STORE_DIR) / entry.filed_name).read_bytes()
     if hashlib.sha256(data).hexdigest() != entry.sha256:
-        _fail(f"{entry.filed_name} has changed since it was filed")
+        raise ValueError(f"{entry.filed_name} has changed since it was filed")
     provenance = Provenance(
         adapter="pdf", message_id=entry.message_id, sha256=entry.sha256, ref=entry.filed_name
     )
@@ -291,6 +297,50 @@ def prefill(ref: Ref) -> None:
     typer.echo("Step 27 suggestion (Ian signs the verdict):")
     for line in render(verdict):
         typer.echo(f"  {line}")
+
+
+def _tool_form(entry: LedgerEntry, mapping: CurveMapping) -> ToolForm:
+    """The tool's suggestions for one ledger entry, read only. A missing one says why."""
+    filed = entry.filed_name is not None and entry.template is not None
+    verdict: Suggestion | None = None
+    if not filed:
+        verdict_note = "not filed"
+    else:
+        try:
+            result = suggest_for_flow_test(_extract(entry).test, mapping)
+        except (ValueError, FileNotFoundError) as error:
+            verdict_note = f"could not be read: {error}"
+        else:
+            verdict, verdict_note = result.suggestion, result.reason or ""
+    completeness_note = "" if entry.suggestion else "not checked" if filed else "not filed"
+    return ToolForm(
+        sha256=entry.sha256,
+        name=entry.filed_name or f"{entry.source} / {entry.attachment or '-'}",
+        classification=entry.classification,
+        job_number=entry.job_number if job_token(entry.job_number) != JOB_UNKNOWN else None,
+        completeness=entry.suggestion,
+        completeness_note=completeness_note,
+        verdict=verdict,
+        verdict_note=verdict_note,
+    )
+
+
+@shadow_app.command("score")
+def shadow_score() -> None:
+    """Score the tool against Ian's labels (HSFT_SHADOW_LABELS_CSV). Records nothing."""
+    with _errors():
+        labels = outside_repository(
+            directory_from_env(_environ(), HSFT_SHADOW_LABELS_CSV), HSFT_SHADOW_LABELS_CSV
+        )
+        sheet = read_labels(labels)
+        mapping = load_curve_mapping(project_root() / "mappings" / "curves.toml")
+        result = score(sheet, [_tool_form(entry, mapping) for entry in _ledger().entries()])
+        csv_path, md_path = write_shadow_report(result, _folder(HSFT_OUT_DIR))
+    for name, count in counts(result):
+        typer.echo(f"{name}: {count}")
+    typer.echo(f"Agreement: {csv_path}")
+    typer.echo(f"Summary: {md_path}")
+    typer.echo("Nothing was recorded: the ledger is unchanged and no decision was made.")
 
 
 @rules_app.command("print")

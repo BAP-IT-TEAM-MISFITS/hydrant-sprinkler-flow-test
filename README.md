@@ -99,6 +99,18 @@ docs/       architecture.md
   `flags` with the reason (a blank Result is `RESULT_BLANK`); the sheet fields the form has no
   value for are listed in `not_on_form`, and form values the sheet has no column for in
   `not_in_sheet`.
+- **Shadow scoring:** `hsft shadow score` compares the tool's suggestions with Ian's labels, read
+  from a local CSV export of the tab "Labels (Ian)" (`HSFT_SHADOW_LABELS_CSV`, outside the
+  repository). No Google Sheets API and no network. The header row is found by its column names;
+  a missing or renamed column stops with an error naming it. Each label is matched by the job
+  number in its form name (a run of 5 or more digits) plus its Type; a label with no job number,
+  two candidates, an unknown Type or verdict, no form, or more than one form is listed as
+  unmatched, never guessed. Ian's Incomplete is compared with the completeness suggestion; his
+  Pass or Fail with the step 27 suggestion and, separately, with the completeness suggestion. A
+  form with no suggestion (not checked, not filed) is "no suggestion", never agreement. Writes
+  `<HSFT_OUT_DIR>/shadow/agreement.csv` (per job and Type, with a blank column for Ian's reason on
+  a disagreement) and `agreement.md` (counts, unmatched labels, forms not on the list, duplicate
+  rows, Fail or Incomplete with no reason). The ledger is never changed.
 
 ## State machine
 
@@ -124,12 +136,13 @@ outside the repository working tree.
 | `HSFT_INBOX_DIR` | Drop folder of `.eml` and `.pdf` files (read only); in the shadow run, the GoFormz PDFs Macky pulls by Ian's labelled job numbers |
 | `HSFT_STORE_DIR` | Where filed forms are copied |
 | `HSFT_VAR_DIR` | Local state: the JSON ledger |
-| `HSFT_OUT_DIR` | Generated output: `drafts/` and `prefill/` |
+| `HSFT_OUT_DIR` | Generated output: `drafts/`, `prefill/` and `shadow/` |
 | `HSFT_DRAFT_TO` | Comma-separated To addresses of the incomplete-form draft |
 | `HSFT_DRAFT_CC_DEFAULT` | Comma-separated Cc addresses always on the draft |
 | `HSFT_INTAKE_SENDERS` | Comma-separated substrings of the flow test sender address |
 | `HSFT_INTAKE_SUBJECTS` | Comma-separated substrings of the flow test subject |
 | `HSFT_GEMINI_PHOTO_CHECK` | `true` turns on the Gemini photo check (M8). Unset or `false` (the default) uses the stub, which checks nothing; until M8, `true` is refused |
+| `HSFT_SHADOW_LABELS_CSV` | Shadow run only: the CSV export of the "Labels (Ian)" tab, a file outside the repository |
 
 ## Command line
 
@@ -143,6 +156,7 @@ uv run hsft decide <form> --complete --reviewer Ian     # or --incomplete: Ian's
 uv run hsft draft <form> --cea "Name <name@company>"    # step 24: local draft, never sent
 uv run hsft prefill <form>         # step 25: JSON and CSV paste block, plus the step 27 suggestion
 uv run hsft rules print            # rule and mapping tables for Ian's review
+uv run hsft shadow score           # shadow run: agreement with Ian's labels; records nothing
 ```
 
 `<form>` is the filed name, or the start of the sha256 (8 or more characters) from `hsft status`.

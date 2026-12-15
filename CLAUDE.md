@@ -32,7 +32,9 @@ src/hsft/
   extract.py   FormExtractor; PdfFormExtractor reads a filed PDF into a FlowTest, flags, photos
   drafts.py    step 24: incomplete-form draft as an unsent .eml and a .md preview; never sends
   prefill.py   step 25: pre-fill JSON and CSV paste block via mappings/prefill.toml; no workbook writes
-  cli.py       the hsft command (Typer): intake, status, check, decide, draft, prefill, rules print
+  shadow.py    shadow run: Ian's labels (local CSV) against the tool's suggestions; records nothing
+  cli.py       the hsft command (Typer): intake, status, check, decide, draft, prefill, rules print,
+               shadow score
 rules/
   hydrant.toml, sprinkler.toml  completeness rules, PROPOSED_UNCONFIRMED until Ian confirms
 mappings/

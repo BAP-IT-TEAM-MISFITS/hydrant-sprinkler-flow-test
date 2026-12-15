@@ -27,7 +27,8 @@ A Python library (a CLI follows in a later milestone). No frontend, no backend s
 | `hsft.intake` | Step 22: classify each PDF, file flow forms, record entries, and return an `IntakeReport` (action, reason and flags per item). |
 | `hsft.extract` | `FormExtractor` interface and `PdfFormExtractor`: a filed PDF to a `FlowTest`, its flags and photo bytes. Labelled values per template, the sprinkler sheet table by column under its headings, photos rendered at 150 dpi (images under 72 pt left out), unlabelled text on the sprinkler test report kept as INFO. |
 | `hsft.prefill` | Step 25: loads `mappings/prefill.toml` and builds the pre-fill payload for a form with a recorded complete decision: header values, readings in the sheet's column order and units, demand points, flags for blanks, sheet fields not on the form, form values not in the sheet. Writes JSON and a CSV paste block. Never writes into a workbook. |
-| `hsft.cli` | The `hsft` command (Typer): intake, status, check, decide, draft, prefill, rules print. Reads settings from the environment, refuses folders inside the repository, finds a form by filed name or sha256 prefix, refuses a filed copy whose hash has changed, and saves the ledger after each state change. |
+| `hsft.shadow` | Shadow run: reads Ian's labels from a local CSV export (header found by its column names, BOM and blank lines handled), takes the job number from the form name, matches on job number plus Type, compares completeness and the step 27 suggestion separately, and writes `shadow/agreement.csv` and `agreement.md`. Standard library `csv`; no network; never changes the ledger. |
+| `hsft.cli` | The `hsft` command (Typer): intake, status, check, decide, draft, prefill, rules print, shadow score. Reads settings from the environment, refuses folders inside the repository, finds a form by filed name or sha256 prefix, refuses a filed copy whose hash has changed, and saves the ledger after each state change. |
 | `hsft.drafts` | Step 24: renders the incomplete-form draft from a ledger entry and a `CheckResult`, and writes the `.eml` (`X-Unsent: 1`) and `.md` preview. No send path. |
 
 ## Data flow (current)
@@ -43,6 +44,8 @@ filed PDF -> hsft.extract (PdfFormExtractor) -> FlowTest + flags + photo bytes -
 ledger entry + CheckResult + DraftConfig + CEA -> hsft.drafts -> out/drafts/*.eml + *.md
 ledger entry (complete decision) + extraction + mappings/prefill.toml -> hsft.prefill
   -> out/prefill/*-prefill.json + *-prefill.csv
+labels CSV + ledger (read only) + filed PDFs -> hsft.extract + hsft.curves -> hsft.shadow
+  -> out/shadow/agreement.csv + agreement.md
 hsft (cli) -> each step above, with the ledger saved after every state change
 ```
 
@@ -62,12 +65,13 @@ hsft (cli) -> each step above, with the ledger saved after every state change
 | `HSFT_INBOX_DIR` | `hsft.config` | Drop folder (read only) |
 | `HSFT_STORE_DIR` | `hsft.config` | Filed copies |
 | `HSFT_VAR_DIR` | `hsft.config` | JSON ledger |
-| `HSFT_OUT_DIR` | `hsft.config` | Generated output (drafts, pre-fill) |
+| `HSFT_OUT_DIR` | `hsft.config` | Generated output (drafts, pre-fill, shadow report) |
 | `HSFT_DRAFT_TO` | `hsft.drafts` | Draft To addresses |
 | `HSFT_DRAFT_CC_DEFAULT` | `hsft.drafts` | Draft Cc addresses |
 | `HSFT_INTAKE_SENDERS` | `hsft.config` | Sender substrings |
 | `HSFT_INTAKE_SUBJECTS` | `hsft.config` | Subject substrings |
 | `HSFT_GEMINI_PHOTO_CHECK` | `hsft.config` | Gemini photo check flag, default false |
+| `HSFT_SHADOW_LABELS_CSV` | `hsft.cli` | Labels CSV for `hsft shadow score`, outside the repository |
 
 No values are stored in the repository; `.env.example` lists the names with empty values.
 

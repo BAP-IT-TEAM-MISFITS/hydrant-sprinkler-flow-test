@@ -9,6 +9,7 @@ from hsft.config import (
     HSFT_INBOX_DIR,
     HSFT_INTAKE_SENDERS,
     HSFT_INTAKE_SUBJECTS,
+    HSFT_SHADOW_LABELS_CSV,
     HSFT_VAR_DIR,
     ConfigError,
     IntakePatterns,
@@ -60,7 +61,12 @@ def test_env_example_lists_names_with_empty_values() -> None:
     assert entries
     assert all(line.endswith("=") for line in entries)
     names = {line.removesuffix("=") for line in entries}
-    assert {HSFT_INBOX_DIR, HSFT_INTAKE_SENDERS, HSFT_INTAKE_SUBJECTS} <= names
+    assert {
+        HSFT_INBOX_DIR,
+        HSFT_INTAKE_SENDERS,
+        HSFT_INTAKE_SUBJECTS,
+        HSFT_SHADOW_LABELS_CSV,
+    } <= names
 
 
 def test_project_root_holds_rules_and_mappings() -> None:

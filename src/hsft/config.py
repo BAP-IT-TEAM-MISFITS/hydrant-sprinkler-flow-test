@@ -15,6 +15,7 @@ HSFT_DRAFT_CC_DEFAULT = "HSFT_DRAFT_CC_DEFAULT"
 HSFT_INTAKE_SENDERS = "HSFT_INTAKE_SENDERS"
 HSFT_INTAKE_SUBJECTS = "HSFT_INTAKE_SUBJECTS"
 HSFT_GEMINI_PHOTO_CHECK = "HSFT_GEMINI_PHOTO_CHECK"
+HSFT_SHADOW_LABELS_CSV = "HSFT_SHADOW_LABELS_CSV"
 
 
 class ConfigError(ValueError):
@@ -63,11 +64,11 @@ def project_root() -> Path:
     return root
 
 
-def outside_repository(folder: Path, name: str) -> Path:
-    """Forms, state and output hold real data in the shadow run, so they never live in the repo."""
-    resolved = folder.resolve()
+def outside_repository(path: Path, name: str) -> Path:
+    """Forms, state, output and labels hold real data in the shadow run, so never in the repo."""
+    resolved = path.resolve()
     if resolved.is_relative_to(project_root()):
-        raise ConfigError(f"{name} must be a folder outside the repository working tree")
+        raise ConfigError(f"{name} must be outside the repository working tree")
     return resolved
 
 

@@ -1,5 +1,6 @@
 """The hsft command line, end to end on the synthetic mailbox. Nothing sends; local folders only."""
 
+import csv
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -10,9 +11,12 @@ from typer.testing import CliRunner, Result
 from hsft import config
 from hsft.cli import app
 from hsft.ledger import Ledger, State
+from hsft.shadow import COLUMNS
+from tests import _scan
 from tests._fixtures import build_mailbox
 
 SHEET = "900101-12-example-road-sampleton-sprinkler-2026-12-01.pdf"
+SPRINKLER_TEST = "900505-unit-4-7-sample-lane-exampleton-sprinkler-2026-12-03.pdf"
 HYDRANT = "900101-12-example-road-sampleton-hydrant-2026-12-01.pdf"
 INCOMPLETE = "900606-88-test-street-mockville-hydrant-2026-12-04.pdf"
 ENV_NAMES = [value for name, value in vars(config).items() if name.startswith("HSFT_")]
@@ -68,7 +72,7 @@ def checked(hsft: Hsft, *names: str) -> None:
 
 def test_help_lists_every_command(hsft: Hsft) -> None:
     output = hsft.ok("--help")
-    for command in ("intake", "status", "check", "decide", "draft", "prefill", "rules"):
+    for command in ("intake", "status", "check", "decide", "draft", "prefill", "rules", "shadow"):
         assert command in output
 
 
@@ -299,3 +303,88 @@ def test_rules_print_shows_every_rule_and_status(hsft: Hsft) -> None:
     assert "min=not set" in output
     assert "mappings/prefill.toml" in output
     assert "mappings/curves.toml" in output
+
+
+# --- Shadow scoring -----------------------------------------------------------------------------
+
+
+def labels_csv(path: Path, *rows: list[str], header: tuple[str, ...] = COLUMNS) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    instructions = [["Sample Form Labels"], ["One row per form."], ["Pass, Fail or Incomplete."]]
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        csv.writer(handle).writerows([*instructions, list(header), *rows])
+    return path
+
+
+def test_shadow_score_compares_labels_and_changes_nothing(
+    hsft: Hsft, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checked(hsft, SHEET, INCOMPLETE)
+    labels = labels_csv(
+        tmp_path / "labels" / "labels.csv",
+        ["1", "Sprinkler Flow Testing Sheet 900101", "Sprinkler", "Pass", "", "", ""],
+        ["2", "Annual Hydrant Flow Testing 900606", "Hydrant", "Incomplete", "no photos", "", ""],
+        ["3", "900101 hydrant", "Hydrant", "Pass", "", "", ""],
+        ["4", "Sprinkler test 900505", "Sprinkler", "Fail", "", "", "10 forms"],
+    )
+    monkeypatch.setenv(config.HSFT_SHADOW_LABELS_CSV, str(labels))
+    ledger_bytes = (hsft.var / "ledger.json").read_bytes()
+    repo_files = set(_scan.iter_files(_scan.REPO_ROOT))
+
+    output = hsft.ok("shadow", "score")
+
+    assert (hsft.var / "ledger.json").read_bytes() == ledger_bytes
+    assert set(_scan.iter_files(_scan.REPO_ROOT)) == repo_files
+    with (hsft.out / "shadow" / "agreement.csv").open(encoding="utf-8", newline="") as handle:
+        rows = {row["Filed name"]: row for row in csv.DictReader(handle)}
+    assert set(rows) == {SHEET, INCOMPLETE, SPRINKLER_TEST}
+    sheet = rows[SHEET]
+    assert (sheet["Tool completeness"], sheet["Completeness agreement"]) == (
+        "SUGGEST_COMPLETE",
+        "AGREE",
+    )
+    # The synthetic sheet's readings stop short of its demand, so the tool suggests FAIL.
+    assert (sheet["Tool verdict"], sheet["Verdict agreement"]) == ("FAIL", "DISAGREE")
+    incomplete = rows[INCOMPLETE]
+    assert (incomplete["Completeness agreement"], incomplete["Verdict agreement"]) == (
+        "AGREE",
+        "NOT_COMPARED",
+    )
+    unchecked = rows[SPRINKLER_TEST]
+    assert unchecked["Tool completeness"] == "no suggestion (not checked)"
+    assert unchecked["Completeness agreement"] == "NO_SUGGESTION"
+    summary = (hsft.out / "shadow" / "agreement.md").read_text(encoding="utf-8")
+    assert "matches 2 forms" in summary
+    assert "900303-SITE-UNKNOWN-sprinkler-DATE-UNKNOWN.pdf" in summary
+    assert "row 8 (# 4): Sprinkler test 900505: Fail" in summary
+    assert "Labels scored: 3" in output
+    assert "Nothing was recorded" in output
+
+
+def test_shadow_labels_inside_the_repository_are_refused(
+    hsft: Hsft, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hsft.ok("intake")
+    monkeypatch.setenv(config.HSFT_SHADOW_LABELS_CSV, str(config.project_root() / "labels.csv"))
+    result = hsft("shadow", "score")
+    assert result.exit_code == 1
+    assert "HSFT_SHADOW_LABELS_CSV must be outside the repository" in result.output
+    assert not (hsft.out / "shadow").exists()
+
+
+def test_shadow_score_needs_the_labels_setting(hsft: Hsft) -> None:
+    result = hsft("shadow", "score")
+    assert result.exit_code == 1
+    assert "HSFT_SHADOW_LABELS_CSV" in result.output
+
+
+def test_shadow_score_stops_on_a_renamed_column(
+    hsft: Hsft, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    header = tuple("Verdict" if name == "Your verdict" else name for name in COLUMNS)
+    labels = labels_csv(tmp_path / "labels" / "labels.csv", header=header)
+    monkeypatch.setenv(config.HSFT_SHADOW_LABELS_CSV, str(labels))
+    result = hsft("shadow", "score")
+    assert result.exit_code == 1
+    assert "'Your verdict'" in result.output
+    assert not (hsft.out / "shadow").exists()
