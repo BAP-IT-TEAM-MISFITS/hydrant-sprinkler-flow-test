@@ -71,7 +71,9 @@ def check(*flags: Flag) -> CheckResult:
 INCOMPLETE = check(RESULT_BLANK, STATIC, RESULT_BLANK, ADVISORY)
 
 
-def entry(tmp_path: Path, decide: bool | None = None) -> LedgerEntry:
+def entry(
+    tmp_path: Path, decide: bool | None = None, test_date: date | None = date(2026, 12, 1)
+) -> LedgerEntry:
     ledger = Ledger(tmp_path / "ledger.json")
     ledger.add_received(
         SHA,
@@ -82,7 +84,7 @@ def entry(tmp_path: Path, decide: bool | None = None) -> LedgerEntry:
         template=Template.HYDRANT_REPORT,
         job_number="900101",
         site=SITE,
-        test_date=date(2026, 12, 1),
+        test_date=test_date,
         at=AT,
     )
     ledger.mark_filed(SHA, "900101-12-example-road-sampleton-hydrant-2026-12-01.pdf", at=AT)
@@ -118,6 +120,21 @@ def test_subject_has_job_and_kind_but_no_site(tmp_path: Path) -> None:
     assert "hydrant" in draft.subject
     for word in ("Example", "Road", "Sampleton"):
         assert word not in draft.subject
+
+
+def test_test_date_in_the_subject_and_body(tmp_path: Path) -> None:
+    draft = render_draft(entry(tmp_path), INCOMPLETE, CONFIG, cea=None)
+    assert draft is not None
+    assert draft.subject.endswith(", hydrant test, 2026-12-01")
+    assert "(test date 2026-12-01)" in draft.body
+
+
+def test_unknown_test_date_reads_test_date_unknown(tmp_path: Path) -> None:
+    draft = render_draft(entry(tmp_path, test_date=None), INCOMPLETE, CONFIG, cea=None)
+    assert draft is not None
+    assert draft.subject.endswith(", hydrant test, date unknown")
+    assert "(test date unknown)" in draft.body
+    assert "date date" not in draft.subject + draft.body
 
 
 def test_provisional_until_ian_decides(tmp_path: Path) -> None:

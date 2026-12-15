@@ -121,6 +121,7 @@ def render_draft(
     job = job_token(entry.job_number)
     when = entry.test_date.isoformat() if entry.test_date else "date unknown"
     subject = f"Flow test form incomplete: job {job}, {kind} test, {when}"
+    test_date = f"test date {when}" if entry.test_date else "test date unknown"
 
     notes = [DRAFT_FIRST_LINE]
     if not decided_incomplete:
@@ -136,7 +137,7 @@ def render_draft(
             SEPARATOR,
             _greeting(config.to),
             "",
-            f"The {kind} flow test form for job {job} (test date {when}) can't be processed yet, "
+            f"The {kind} flow test form for job {job} ({test_date}) can't be processed yet, "
             "because these items need attention:",
             "",
             *items,
