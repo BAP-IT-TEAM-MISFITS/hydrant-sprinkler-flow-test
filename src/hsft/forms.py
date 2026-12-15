@@ -116,7 +116,8 @@ def mentions_flow_test(text: str) -> bool:
 
 
 def normal_label(text: str) -> str:
-    return re.sub(r"\s+", "", text).lower().removesuffix(":")
+    """Spaces and case ignored, a closing colon dropped, a curly apostrophe read as straight."""
+    return re.sub(r"\s+", "", text).lower().replace("\u2019", "'").removesuffix(":")
 
 
 def label_end(words: tuple[Word, ...], start: int, label: str) -> int | None:

@@ -51,6 +51,7 @@ from hsft.units import Quantity
 
 TABLE_NOT_FOUND = "TABLE_NOT_FOUND"
 TABLE_COLUMN_NOT_FOUND = "TABLE_COLUMN_NOT_FOUND"
+TABLE_VALUE_OUTSIDE_ROW = "TABLE_VALUE_OUTSIDE_ROW"
 UNLABELLED_ENTRY = "UNLABELLED_ENTRY"
 
 ROWS = "sprinkler_rows"
@@ -62,6 +63,13 @@ PUMP_OPTIONS: Final = {"yes": True, "no": False}
 OPTION_BOX_GAP: Final = 20.0
 # Words may start a little left of the printed column heading.
 COLUMN_TOLERANCE: Final = 2.0
+# Stacked headings (GoFormz): heading lines from this far above the "Inches" word to this far
+# below it; words on one line this close (points) or overlapping across lines are one heading.
+HEADING_ABOVE: Final = 8.0
+HEADING_BELOW: Final = 16.0
+HEADING_WORD_GAP: Final = 4.0
+# A reading belongs to the row whose printed number is level with it, within this (points).
+ROW_DISTANCE: Final = 6.0
 _ROW_NUMBER = re.compile(r"^\d{1,2}$")
 
 ColumnKind = Literal["pressure", "flow", "number"]
@@ -210,14 +218,79 @@ def _column_positions(words: tuple[Word, ...]) -> dict[str, float]:
     return positions
 
 
-def _row_cells(line: TextLine, positions: dict[str, float]) -> dict[str, str]:
+def _headings() -> dict[str, str]:
+    return {normal_label(INCHES_COLUMN): INCHES_COLUMN} | {
+        normal_label(label): field for label, field, _ in SHEET_COLUMNS
+    }
+
+
+def _same_heading(one: tuple[int, Word], other: tuple[int, Word]) -> bool:
+    (line, word), (other_line, other_word) = one, other
+    if line == other_line:
+        gap = max(word.x0, other_word.x0) - min(word.x1, other_word.x1)
+        return gap <= HEADING_WORD_GAP
+    return word.x0 < other_word.x1 and other_word.x0 < word.x1
+
+
+def _stacked_positions(band: list[tuple[int, TextLine]]) -> dict[str, float]:
+    """Headings printed over several lines: words grouped into columns (overlapping across lines
+    or a word space apart on one line), each column read top to bottom."""
+    clusters: list[list[tuple[int, Word]]] = []
+    for item in sorted(
+        ((at, word) for at, line in band for word in line.words), key=lambda item: item[1].x0
+    ):
+        joined = [cluster for cluster in clusters if any(_same_heading(item, o) for o in cluster)]
+        clusters = [cluster for cluster in clusters if cluster not in joined]
+        clusters.append([entry for cluster in joined for entry in cluster] + [item])
+    headings = _headings()
+    positions: dict[str, float] = {}
+    for cluster in clusters:
+        words = sorted(cluster, key=lambda entry: (entry[0], entry[1].x0))
+        field = headings.get(normal_label(" ".join(word.text for _, word in words)))
+        if field is not None and field not in positions:
+            positions[field] = min(word.x0 for _, word in words)
+    return positions
+
+
+def _stacked_header(pdf: PdfText, at: int) -> tuple[int, dict[str, float]] | None:
+    """The table header when its headings are stacked; at is a line with the word "Inches"."""
+    anchor_line = pdf.lines[at]
+    anchor = next((word for word in anchor_line.words if word.text.lower() == "inches"), None)
+    if anchor is None:
+        return None
+    band: list[tuple[int, TextLine]] = []
+    for index, line in enumerate(pdf.lines):
+        if line.page != anchor_line.page or line.top < anchor_line.top - HEADING_ABOVE:
+            continue
+        first = line.words[0]
+        row_number = _ROW_NUMBER.match(first.text) and first.x0 < anchor.x1
+        if line.top > anchor_line.top + HEADING_BELOW or (index > at and row_number):
+            break
+        band.append((index, line))
+    positions = _stacked_positions(band)
+    if INCHES_COLUMN not in positions:
+        return None
+    return band[-1][0], positions
+
+
+def _table_header(pdf: PdfText) -> tuple[int, dict[str, float]] | None:
+    """(index of the last header line, x0 of each heading found): headings on one line first,
+    then headings stacked over several lines."""
+    for index, line in enumerate(pdf.lines):
+        positions = _column_positions(line.words)
+        if INCHES_COLUMN in positions:
+            return index, positions
+    for index in range(len(pdf.lines)):
+        stacked = _stacked_header(pdf, index)
+        if stacked is not None:
+            return stacked
+    return None
+
+
+def _column_of(word: Word, positions: dict[str, float]) -> str | None:
     columns = sorted(positions.items(), key=lambda item: item[1])
-    cells: dict[str, list[str]] = {}
-    for word in line.words[1:]:
-        owner = [field for field, x0 in columns if x0 <= word.x0 + COLUMN_TOLERANCE]
-        if owner and owner[-1] != INCHES_COLUMN:
-            cells.setdefault(owner[-1], []).append(word.text)
-    return {field: " ".join(words) for field, words in cells.items()}
+    owner = [field for field, x0 in columns if x0 <= word.x0 + COLUMN_TOLERANCE]
+    return owner[-1] if owner and owner[-1] != INCHES_COLUMN else None
 
 
 def _read_cell(
@@ -233,12 +306,7 @@ def _read_cell(
 def _read_table(
     pdf: PdfText, annubar_mm: int | None
 ) -> tuple[tuple[SprinklerRow, ...], tuple[Flag, ...]]:
-    header: tuple[int, dict[str, float]] | None = None
-    for index, line in enumerate(pdf.lines):
-        positions = _column_positions(line.words)
-        if INCHES_COLUMN in positions:
-            header = index, positions
-            break
+    header = _table_header(pdf)
     if header is None:
         message = "the readings table (Inches of mercury) was not found"
         return (), (_flag(TABLE_NOT_FOUND, ROWS, "no table", message, Severity.ADVISORY),)
@@ -257,21 +325,39 @@ def _read_table(
     others = [x0 for field, x0 in positions.items() if field != INCHES_COLUMN]
     first_value_x = min(others) if others else float("inf")
     header_page = pdf.lines[start].page
+    below = [line for line in pdf.lines[start + 1 :] if line.page == header_page]
+    numbers = [
+        (line.top, int(line.words[0].text))
+        for line in below
+        if _ROW_NUMBER.match(line.words[0].text)
+        and line.words[0].x0 + COLUMN_TOLERANCE < first_value_x
+    ]
+    if not numbers:
+        return (), tuple(flags)
+    cells: dict[int, dict[str, list[str]]] = {}
+    for line in below:
+        if line.top > numbers[-1][0] + ROW_DISTANCE:
+            break
+        placed = [(field, word) for word in line.words if (field := _column_of(word, positions))]
+        if not placed:
+            continue
+        nearest = min(range(len(numbers)), key=lambda at: abs(numbers[at][0] - line.top))
+        if abs(numbers[nearest][0] - line.top) > ROW_DISTANCE:
+            text = " ".join(word.text for _, word in placed)
+            message = f"readings between two table rows were not read: {text}"
+            flags.append(_flag(TABLE_VALUE_OUTSIDE_ROW, ROWS, text, message, Severity.BLOCKING))
+            continue
+        for field, word in placed:
+            cells.setdefault(nearest, {}).setdefault(field, []).append(word.text)
     rows: list[SprinklerRow] = []
-    for line in pdf.lines[start + 1 :]:
-        first = line.words[0]
-        if line.page != header_page or not _ROW_NUMBER.match(first.text):
+    for at, (_, inches) in enumerate(numbers):
+        row_cells = {field: " ".join(words) for field, words in cells.get(at, {}).items()}
+        if not row_cells:
             continue
-        if first.x0 + COLUMN_TOLERANCE >= first_value_x:
-            continue
-        cells = _row_cells(line, positions)
-        if not any(cells.values()):
-            continue
-        inches = int(first.text)
         values: dict[str, Measurement] = {}
         for _, field, kind in SHEET_COLUMNS:
             name = f"{ROWS}[inches_hg={inches}].{field}"
-            values[field], cell_flags = _read_cell(cells.get(field), kind, name)
+            values[field], cell_flags = _read_cell(row_cells.get(field), kind, name)
             flags.extend(cell_flags)
         flow = sprinkler_flow(inches, annubar_mm).flow
         rows.append(SprinklerRow(inches_hg=inches, flow_l_per_min=flow, **values))

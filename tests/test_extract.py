@@ -12,6 +12,7 @@ from hsft.curves import load_curve_mapping, suggest_for_flow_test
 from hsft.extract import (
     TABLE_COLUMN_NOT_FOUND,
     TABLE_NOT_FOUND,
+    TABLE_VALUE_OUTSIDE_ROW,
     UNLABELLED_ENTRY,
     Extraction,
     PdfFormExtractor,
@@ -405,6 +406,70 @@ def test_pumps_with_both_boxes_ticked_is_flagged_not_guessed() -> None:
     extraction = pumps_ticked(True, True)
     assert extraction.test.pumps is None
     assert codes(extraction)["pumps"] == {"AMBIGUOUS_VALUE"}
+
+
+# The readings table as GoFormz prints it: each heading stacked over several lines, rows about 46 pt
+# apart, and some readings drawn a few points below their row number. Readings are made up.
+GOFORMZ_TABLE_HEADINGS = [
+    *(printed(x, 203.8, text) for x, text in [(146, "PUMP 1"), (201, "PUMP 1"), (256, "PUMP 2")]),
+    *(printed(x, 203.8, text) for x, text in [(311, "PUMP 2"), (429, "OIL")]),
+    *(printed(x, 207, text) for x, text in [(24, "INCHES OF"), (82, "DISCHARGE"), (366, "ENGINE")]),
+    printed(524, 207, "FLOW RATE"),
+    *(printed(x, 211.8, text) for x, text in [(137, "DISCHARGE"), (198, "SUCTION")]),
+    *(printed(x, 211.8, text) for x, text in [(247, "DISCHARGE"), (308, "SUCTION")]),
+    *(printed(x, 211.8, text) for x, text in [(414, "PRESSURE"), (478, "RPM\u2019S")]),
+    *(printed(x, 216.6, text) for x, text in [(26, "MERCURY"), (98, "KPA"), (370, "TEMP")]),
+    printed(541, 216.6, "L/M"),
+    *(printed(x, 219.8, "KPA") for x in (153, 208, 263, 318, 428)),
+]
+ROW_TOPS = {1: 246.3, 2: 292.1, 3: 337.9, 4: 383.7, 5: 429.5, 6: 475.3}
+READING_X = {"discharge": 100, "pump1": 155, "engine": 377, "oil": 430, "rpm": 483}
+
+
+def goformz_table(readings: list[tuple[float, str, str]]) -> Extraction:
+    """(top, column, value) readings under the stacked headings, row numbers 1 to 6 printed."""
+    items = [*GOFORMZ_TABLE_HEADINGS]
+    items += [printed(39, top, str(number), size=10) for number, top in ROW_TOPS.items()]
+    items += [filled(READING_X[column], top, value) for top, column, value in readings]
+    return extract(placed_pdf([items]), Template.SPRINKLER_SHEET)
+
+
+def pumped(top: float, pump: str, temp: str, oil: str, rpm: str) -> list[tuple[float, str, str]]:
+    return [(top, "pump1", pump), (top, "engine", temp), (top, "oil", oil), (top, "rpm", rpm)]
+
+
+def test_stacked_headings_and_readings_below_their_row_number() -> None:
+    extraction = goformz_table(
+        [
+            (ROW_TOPS[1], "discharge", "610"),
+            *pumped(ROW_TOPS[2], "430", "35", "410", "1790"),
+            *pumped(ROW_TOPS[4] + 3.3, "425", "36", "395", "1785"),
+            *pumped(ROW_TOPS[6], "420", "37", "385", "1780"),
+        ]
+    )
+    assert "sprinkler_rows" not in codes(extraction)
+    read = {
+        row.inches_hg: (
+            row.discharge_kpa.value,
+            row.pump1_discharge_kpa.value,
+            row.engine_temp.value,
+            row.oil_pressure_kpa.value,
+            row.rpm.value,
+        )
+        for row in extraction.test.sprinkler_rows
+    }
+    assert read == {
+        1: (Decimal(610), None, None, None, None),
+        2: (None, Decimal(430), Decimal(35), Decimal(410), Decimal(1790)),
+        4: (None, Decimal(425), Decimal(36), Decimal(395), Decimal(1785)),
+        6: (None, Decimal(420), Decimal(37), Decimal(385), Decimal(1780)),
+    }
+
+
+def test_reading_between_two_rows_is_flagged_not_placed() -> None:
+    extraction = goformz_table([(ROW_TOPS[1], "discharge", "610"), (315.0, "pump1", "430")])
+    assert [row.inches_hg for row in extraction.test.sprinkler_rows] == [1]
+    assert codes(extraction)["sprinkler_rows"] == {TABLE_VALUE_OUTSIDE_ROW}
 
 
 def test_header_below_label_is_read_for_filing() -> None:
