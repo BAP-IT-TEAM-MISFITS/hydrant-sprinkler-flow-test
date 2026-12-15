@@ -147,6 +147,15 @@ def test_outbound_connection_is_blocked() -> None:
         sock.connect(("192.0.2.1", 443))
 
 
+def test_outbound_udp_is_blocked() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        with pytest.raises(NetworkBlockedError):
+            sock.sendto(b"x", ("192.0.2.1", 9))
+        if hasattr(sock, "sendmsg"):  # not on Windows
+            with pytest.raises(NetworkBlockedError):
+                sock.sendmsg([b"x"], [], 0, ("192.0.2.1", 9))
+
+
 def test_core_package_never_loads_genai() -> None:
     for module in pkgutil.walk_packages(hsft.__path__, f"{hsft.__name__}."):
         importlib.import_module(module.name)
