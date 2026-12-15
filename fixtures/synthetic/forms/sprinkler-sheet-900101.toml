@@ -1,0 +1,30 @@
+title = "Redmen Sprinkler Flow Testing Sheet"
+landscape = true
+rows = [
+    ["Site", "12 Example Road, Sampleton", "Date", "01-12-2026"],
+    ["Job #", "900101", "Annubar size", "50mm"],
+    ["Probe", "1", "Pumps", "Yes"],
+    ["Duty requirements (L/M @ KPA)", "500 @ 300"],
+]
+
+# Printed row numbers are the inches of mercury; rows 4 and 5 are printed but not filled in.
+[table]
+columns = [
+    "Inches of mercury",
+    "Discharge KPA",
+    "Pump 1 discharge KPA",
+    "Pump 1 suction KPA",
+    "Pump 2 discharge KPA",
+    "Pump 2 suction KPA",
+    "Engine temp",
+    "Oil pressure KPA",
+    "RPM's",
+    "Flow rate L/M",
+]
+rows = [
+    ["1", "700", "720", "-10", "", "", "80", "350", "1500", "210"],
+    ["2", "680", "700", "-12", "", "", "82", "350", "1500", ""],
+    ["3", "650", "", "", "", "", "", "", "", ""],
+    ["4"],
+    ["5"],
+]

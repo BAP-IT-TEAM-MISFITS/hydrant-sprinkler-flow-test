@@ -1,0 +1,85 @@
+# Step 25 pre-fill: where each form value goes in Ian's graphing workbooks.
+# Layout taken from the header cells of Ian's two sample workbooks; no values were
+# copied. PROPOSED_UNCONFIRMED until Ian confirms it.
+# The pilot never writes into a workbook: it produces a paste block for the readings area plus the
+# header and demand values to type in.
+#
+# Sources: header and demand cells name a FlowTest field; sprinkler columns name a readings row
+# field; hydrant row cells name a report value. A cell with no source is not on the form.
+
+[sprinkler]
+status = "PROPOSED_UNCONFIRMED"
+sheet_title = "SPRINKLER FLOW TEST"
+paste_at = "A16"
+flow_unit = "L/min"
+header = [
+    { label = "Job #:", source = "job_number" },
+    { label = "Address:", source = "site" },
+    { label = "Date:", source = "test_date" },
+    { label = "Site:" },
+    { label = "Location:" },
+    { label = "Instrument used:" },
+    { label = "Annubar:", source = "annubar_mm" },
+    { label = "Technician Name:", source = "testers" },
+    { label = "Probe type:", source = "probe" },
+    { label = "Equipment:", source = "pumps" },
+    { label = "Result:" },
+]
+# The plain Discharge KPA column goes under Town Mains, except that when Pumps is YES a reading in a
+# row whose pump 1 cell is blank goes under pump 1 (column E), as in mappings/curves.toml and Ian's
+# workbook for the trial job (OPEN_ITEMS 4). The form's single RPM column goes under pump 1.
+discharge_with_pumps = "pump1_discharge_kpa"
+columns = [
+    { column = "A", heading = "Annubar (Inches Mercury)", source = "inches_hg" },
+    { column = "B", heading = "Flow Rate (l/min)", source = "flow_l_per_min", places = 2 },
+    { column = "C", heading = "Town Mains Suction Pressure (kPa)" },
+    { column = "D", heading = "Town Mains Discharge Pressure (kPa)", source = "discharge_kpa" },
+    { column = "E", heading = "Pump 1 Discharge Pressure (kPa)", source = "pump1_discharge_kpa" },
+    { column = "F", heading = "Pump 1 Engine RPM", source = "rpm" },
+    { column = "G", heading = "Pump 2 Discharge Pressure (kPa)", source = "pump2_discharge_kpa" },
+    { column = "H", heading = "Pump 2 Engine RPM" },
+]
+demand = [
+    { point = "Demand Pt A", cells = "J16:K16", source = "duty" },
+    { point = "Demand Pt B", cells = "J17:K17" },
+]
+
+[hydrant]
+status = "PROPOSED_UNCONFIRMED"
+sheet_title = "HYDRANT FLOW TESTING"
+paste_at = "E11"
+flow_unit = "L/s"
+header = [
+    { label = "Job #:", source = "job_number" },
+    { label = "Address:", source = "site" },
+    { label = "Site Name:" },
+    { label = "Date:", source = "test_date" },
+    { label = "Instrument used:" },
+    { label = "Orifice:", source = "report.flow_orifice_size" },
+    { label = "Technician Name:", source = "testers" },
+    { label = "System Minimum Req:", source = "duty" },
+    { label = "Resullt:" },
+]
+# F and H are spacer columns inside the Towns Main and pump 1 groups.
+columns = [
+    { column = "E", heading = "Flow Rate (L/sec)" },
+    { column = "F", heading = "" },
+    { column = "G", heading = "Towns Main Supply Pressure (kPa)" },
+    { column = "H", heading = "" },
+    { column = "I", heading = "Pump 1 Discharge Pressure (kPa)" },
+    { column = "J", heading = "Pump 1 Engine RPM" },
+    { column = "K", heading = "Pump 2 Discharge Pressure (kPa)" },
+    { column = "L", heading = "Pump 2 Engine RPM" },
+]
+# Static is zero flow by definition (as in mappings/curves.toml). When the form says "with pump",
+# the pressures go under pump 1 instead of Towns Main.
+rows = [
+    { label = "Static", cells = { E = "zero_flow", G = "report.static_pressure" }, pump_cells = { E = "zero_flow", I = "report.static_pressure" } },
+    { label = "Flow", cells = { E = "report.result.flow", G = "report.result.pressure" }, pump_cells = { E = "report.result.flow", I = "report.result.pressure" } },
+]
+# Ian's workbook for the trial job has the second demand point beside the first, at O11:P11. Its
+# value is not on the form (OPEN_ITEMS 38), so it is left blank.
+demand = [
+    { point = "Demand Pt A", cells = "M11:N11", source = "duty" },
+    { point = "Demand Pt B", cells = "O11:P11" },
+]

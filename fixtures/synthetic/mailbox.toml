@@ -1,0 +1,101 @@
+# The synthetic technical inbox for the step 22 intake tests (test F).
+# Each item becomes one file in the drop folder: an .eml message, a loose PDF or a text file.
+# An attachment is a form spec from forms/, or `broken = true` for bytes that only look like a PDF.
+# `forwarded = true` puts the attachments inside an attached (forwarded) message.
+
+[[items]]
+file = "01-hydrant.eml"
+from = "Forms <forms@example.com>"
+subject = "Annual Hydrant Flow Testing - 900101"
+message_id = "<hsft-01@example.com>"
+attachments = [{ form = "hydrant-900101", name = "Annual Hydrant Flow Testing.pdf" }]
+
+# Dual site: the same job number as 01, but a sprinkler sheet.
+[[items]]
+file = "02-sprinkler-sheet.eml"
+from = "Forms <forms@example.com>"
+subject = "Sprinkler Flow Testing Sheet - 900101"
+message_id = "<hsft-02@example.com>"
+attachments = [{ form = "sprinkler-sheet-900101", name = "Sprinkler Flow Testing Sheet.pdf" }]
+
+[[items]]
+file = "03-quote.eml"
+from = "Supplier <sales@example.com>"
+subject = "Your quote"
+message_id = "<hsft-03@example.com>"
+attachments = [{ form = "quote", name = "Quote Q-0001.pdf" }]
+
+# The same attachment bytes as 01.
+[[items]]
+file = "04-duplicate.eml"
+from = "Forms <forms@example.com>"
+subject = "Annual Hydrant Flow Testing - 900101"
+message_id = "<hsft-04@example.com>"
+attachments = [{ form = "hydrant-900101", name = "Annual Hydrant Flow Testing.pdf" }]
+
+[[items]]
+file = "05-unsure.eml"
+from = "Technician <tech@example.com>"
+subject = "Notes from site"
+message_id = "<hsft-05@example.com>"
+attachments = [{ form = "unsure-notes", name = "notes.pdf" }]
+
+# Flow-test sender and subject, but no PDF.
+[[items]]
+file = "06-no-attachment.eml"
+from = "Forms <forms@example.com>"
+subject = "Annual Hydrant Flow Testing - 900404"
+message_id = "<hsft-06@example.com>"
+attachments = []
+
+[[items]]
+file = "07-chit-chat.eml"
+from = "Colleague <someone@example.com>"
+subject = "Lunch on Friday?"
+message_id = "<hsft-07@example.com>"
+attachments = []
+
+[[items]]
+file = "08-sheet-blank-site.eml"
+from = "Forms <forms@example.com>"
+subject = "Sprinkler Flow Testing Sheet - 900303"
+message_id = "<hsft-08@example.com>"
+attachments = [{ form = "sprinkler-sheet-900303", name = "Sprinkler Flow Testing Sheet.pdf" }]
+
+[[items]]
+file = "09-shared-form.eml"
+from = "Forms <forms@example.com>"
+subject = "Flow test - 900707"
+message_id = "<hsft-09@example.com>"
+attachments = [{ form = "shared-form", name = "Flow test.pdf" }]
+
+[[items]]
+file = "10-unreadable.eml"
+from = "Forms <forms@example.com>"
+subject = "Annual Hydrant Flow Testing - 900808"
+message_id = "<hsft-10@example.com>"
+attachments = [{ form = "scan", name = "scan.pdf" }, { broken = true, name = "broken.pdf" }]
+
+# Same job, site, kind and date as 01, different bytes: filed as a new version, never overwritten.
+[[items]]
+file = "11-hydrant-corrected.eml"
+from = "Forms <forms@example.com>"
+subject = "Annual Hydrant Flow Testing - 900101 (corrected)"
+message_id = "<hsft-11@example.com>"
+attachments = [{ form = "hydrant-900101-corrected", name = "Annual Hydrant Flow Testing.pdf" }]
+
+[[items]]
+file = "12-forwarded.eml"
+from = "Office <office@example.com>"
+subject = "Fwd: Annual Hydrant Flow Testing - 900606"
+message_id = "<hsft-12@example.com>"
+forwarded = true
+attachments = [{ form = "hydrant-900606", name = "Annual Hydrant Flow Testing.pdf" }]
+
+[[items]]
+file = "loose-sprinkler-test.pdf"
+form = "sprinkler-test-900505"
+
+[[items]]
+file = "notes.txt"
+text = "Not a message."

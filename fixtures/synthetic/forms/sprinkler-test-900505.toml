@@ -1,0 +1,15 @@
+# The technician's PASS line has no label: kept as an unlabelled entry, never used.
+title = "Annual Sprinkler Flow Test"
+rows = [
+    ["Date", "03-12-2026", "Time", "10:15"],
+    ["Job number", "900505"],
+    ["Site / address", "Unit 4/7 Sample Lane, Exampleton"],
+    ["Name of tester", "Tester C"],
+    ["System duty requirements (as per sprinkler block plan)", "300 L/min @ 200 kPa"],
+    ["Pressure at sprinkler (static)", "500 kPa"],
+    ["Pressure at sprinkler (flowing)", "350"],
+    ["Result", ""],
+    ["PASS"],
+    ["Test photos"],
+]
+photos = ["sharp"]

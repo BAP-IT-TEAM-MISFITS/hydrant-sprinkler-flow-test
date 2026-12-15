@@ -1,0 +1,35 @@
+# Which form readings make which supply curve for the step 27 suggestion.
+# Every section stays PROPOSED_UNCONFIRMED until Ian confirms it (see OPEN_ITEMS.md).
+
+[sprinkler_sheet]
+status = "PROPOSED_UNCONFIRMED"
+# Redmen Sprinkler Flow Testing Sheet. Each row with a pressure in the column and a calculated
+# flow (inches of mercury, 50 mm annubar only) gives one point on that column's curve.
+# When Pumps is YES, a plain DISCHARGE KPA reading in a row whose PUMP 1 DISCHARGE KPA is blank is
+# pump 1's reading, as in Ian's workbook for the trial job (decided Ian's way by Macky, 15 Dec 2026).
+# A row with both filled stays as printed and is flagged. When Pumps is NO the plain reading stays
+# on the town main: still waiting on Ian (OPEN_ITEMS 4).
+discharge_with_pumps = "pump1_discharge_kpa"
+
+[[sprinkler_sheet.curves]]
+name = "town main"
+pressure_column = "discharge_kpa"
+pump = false
+
+[[sprinkler_sheet.curves]]
+name = "pump 1"
+pressure_column = "pump1_discharge_kpa"
+pump = true
+
+[[sprinkler_sheet.curves]]
+name = "pump 2"
+pressure_column = "pump2_discharge_kpa"
+pump = true
+
+[report]
+status = "PROPOSED_UNCONFIRMED"
+# Hydrant report and sprinkler test report: one curve from the static pressure at zero flow to the
+# flow and pressure written in the Result field. It is the pump curve when the pressures are noted
+# "with pump", otherwise the town main.
+town_main_name = "town main"
+pump_name = "pump"

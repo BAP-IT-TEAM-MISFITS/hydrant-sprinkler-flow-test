@@ -1,0 +1,249 @@
+# Step 23 completeness rules for the REDMEN HYDRANT FLOW TESTING REPORT.
+# Every rule is PROPOSED_UNCONFIRMED until Ian confirms it. Thresholds Ian has not given are left
+# out (TOML has no null): the check then reports the observed value with THRESHOLD_NOT_SET.
+# Rule kinds: required, readable, non_negative, range, flowing_not_above_static, min_photos, blur,
+# photo_subject. Labels are the form labels from the HSFT vault field list.
+
+form = "hydrant"
+templates = ["HYDRANT_REPORT"]
+
+# --- Required fields ---------------------------------------------------------------------------
+
+[[rules]]
+id = "hyd.required.job_number"
+kind = "required"
+field = "job_number"
+label = "Job number"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.test_date"
+kind = "required"
+field = "test_date"
+label = "Date"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.site"
+kind = "required"
+field = "site"
+label = "Site / address"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.testers"
+kind = "required"
+field = "testers"
+label = "Name of tester"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.duty"
+kind = "required"
+field = "duty"
+label = "System duty requirements (as per hydrant block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.count_on_site"
+kind = "required"
+field = "report.count_on_site"
+label = "Number of hydrants located on site"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.elevation"
+kind = "required"
+field = "report.elevation_of_highest"
+label = "Elevation of highest hydrant from booster"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.disadvantaged_location"
+kind = "required"
+field = "report.most_disadvantaged_location"
+label = "Location of most hydraulically disadvantaged hydrant"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.towns_mains"
+kind = "required"
+field = "report.towns_mains_pressure"
+label = "Towns mains pressure at booster"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.orifice"
+kind = "required"
+field = "report.flow_orifice_size"
+label = "Flow orifice size"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.static"
+kind = "required"
+field = "report.static_pressure"
+label = "Pressure at hydrant (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.flowing"
+kind = "required"
+field = "report.flowing_pressure"
+label = "Pressure at hydrant (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.required.result"
+kind = "required"
+field = "report.result"
+label = "Result"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# --- Values must be readable -------------------------------------------------------------------
+
+[[rules]]
+id = "hyd.readable.duty"
+kind = "readable"
+field = "duty"
+label = "System duty requirements (as per hydrant block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.readable.towns_mains"
+kind = "readable"
+field = "report.towns_mains_pressure"
+label = "Towns mains pressure at booster"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.readable.static"
+kind = "readable"
+field = "report.static_pressure"
+label = "Pressure at hydrant (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.readable.flowing"
+kind = "readable"
+field = "report.flowing_pressure"
+label = "Pressure at hydrant (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.readable.result"
+kind = "readable"
+field = "report.result"
+label = "Result"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# --- Structural range checks -------------------------------------------------------------------
+
+[[rules]]
+id = "hyd.non_negative.duty"
+kind = "non_negative"
+field = "duty"
+label = "System duty requirements (as per hydrant block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.non_negative.towns_mains"
+kind = "non_negative"
+field = "report.towns_mains_pressure"
+label = "Towns mains pressure at booster"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.non_negative.static"
+kind = "non_negative"
+field = "report.static_pressure"
+label = "Pressure at hydrant (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.non_negative.flowing"
+kind = "non_negative"
+field = "report.flowing_pressure"
+label = "Pressure at hydrant (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.non_negative.result"
+kind = "non_negative"
+field = "report.result"
+label = "Result"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.flowing_not_above_static"
+kind = "flowing_not_above_static"
+field = "report.flowing_pressure"
+label = "Pressure at hydrant (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# Numeric bounds are not known. Add min_value and/or max_value (kPa) once Ian gives them.
+[[rules]]
+id = "hyd.range.static"
+kind = "range"
+field = "report.static_pressure"
+label = "Pressure at hydrant (static)"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "hyd.range.flowing"
+kind = "range"
+field = "report.flowing_pressure"
+label = "Pressure at hydrant (flowing)"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+# --- Photos ------------------------------------------------------------------------------------
+
+# Add min = <count> once Ian gives the minimum number of photos.
+[[rules]]
+id = "hyd.photos.count"
+kind = "min_photos"
+label = "Photos"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# Add min_score = <variance of Laplacian> once Ian has marked sample photos acceptable or not.
+[[rules]]
+id = "hyd.photos.blur"
+kind = "blur"
+label = "Photos"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# Add expected_subject = "<what each photo must show>" once Ian defines it.
+[[rules]]
+id = "hyd.photos.subject"
+kind = "photo_subject"
+label = "Photos"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"

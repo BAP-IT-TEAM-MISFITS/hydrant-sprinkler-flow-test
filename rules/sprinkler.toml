@@ -1,0 +1,282 @@
+# Step 23 completeness rules for the two sprinkler templates:
+#   SPRINKLER_SHEET  Redmen Sprinkler Flow Testing Sheet (readings table, no photo section)
+#   SPRINKLER_TEST   REDMEN SPRINKLER FLOW TEST (report layout like the hydrant report)
+# A rule applies to every template in `templates` below unless it lists its own. Photo rules list
+# only SPRINKLER_TEST, so on the sheet they are reported as not applicable, never as failed.
+# Every rule is PROPOSED_UNCONFIRMED until Ian confirms it. Thresholds Ian has not given are left
+# out (TOML has no null): the check then reports the observed value with THRESHOLD_NOT_SET.
+
+form = "sprinkler"
+templates = ["SPRINKLER_SHEET", "SPRINKLER_TEST"]
+
+# --- Both templates ----------------------------------------------------------------------------
+
+[[rules]]
+id = "spr.required.job_number"
+kind = "required"
+field = "job_number"
+label = "Job # / Job number"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "spr.required.test_date"
+kind = "required"
+field = "test_date"
+label = "Date"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# Some sampled sheets leave Site blank; proposed as advisory.
+[[rules]]
+id = "spr.required.site"
+kind = "required"
+field = "site"
+label = "Site / address"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "spr.required.duty"
+kind = "required"
+field = "duty"
+label = "Duty requirements (L/M @ KPA) / System duty requirements (as per sprinkler block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "spr.readable.duty"
+kind = "readable"
+field = "duty"
+label = "Duty requirements (L/M @ KPA) / System duty requirements (as per sprinkler block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+[[rules]]
+id = "spr.non_negative.duty"
+kind = "non_negative"
+field = "duty"
+label = "Duty requirements (L/M @ KPA) / System duty requirements (as per sprinkler block plan)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+
+# --- Sprinkler Flow Testing Sheet ----------------------------------------------------------------
+
+[[rules]]
+id = "spr.sheet.required.annubar"
+kind = "required"
+field = "annubar_mm"
+label = "Annubar size"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.required.pumps"
+kind = "required"
+field = "pumps"
+label = "Pumps"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.required.readings"
+kind = "required"
+field = "sprinkler_rows"
+label = "Readings table"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.readable.discharge"
+kind = "readable"
+field = "sprinkler_rows.discharge_kpa"
+label = "Discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.readable.pump1_discharge"
+kind = "readable"
+field = "sprinkler_rows.pump1_discharge_kpa"
+label = "Pump 1 discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.readable.pump1_suction"
+kind = "readable"
+field = "sprinkler_rows.pump1_suction_kpa"
+label = "Pump 1 suction KPA"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.readable.pump2_discharge"
+kind = "readable"
+field = "sprinkler_rows.pump2_discharge_kpa"
+label = "Pump 2 discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.readable.pump2_suction"
+kind = "readable"
+field = "sprinkler_rows.pump2_suction_kpa"
+label = "Pump 2 suction KPA"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+# Suction pressures can read below zero, so only discharge columns must be non-negative.
+[[rules]]
+id = "spr.sheet.non_negative.discharge"
+kind = "non_negative"
+field = "sprinkler_rows.discharge_kpa"
+label = "Discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.non_negative.pump1_discharge"
+kind = "non_negative"
+field = "sprinkler_rows.pump1_discharge_kpa"
+label = "Pump 1 discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+[[rules]]
+id = "spr.sheet.non_negative.pump2_discharge"
+kind = "non_negative"
+field = "sprinkler_rows.pump2_discharge_kpa"
+label = "Pump 2 discharge KPA"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_SHEET"]
+
+# --- REDMEN SPRINKLER FLOW TEST (report layout) --------------------------------------------------
+
+[[rules]]
+id = "spr.test.required.testers"
+kind = "required"
+field = "testers"
+label = "Name of tester"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.required.static"
+kind = "required"
+field = "report.static_pressure"
+label = "Pressure at sprinkler (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.required.flowing"
+kind = "required"
+field = "report.flowing_pressure"
+label = "Pressure at sprinkler (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.required.result"
+kind = "required"
+field = "report.result"
+label = "Result"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.readable.static"
+kind = "readable"
+field = "report.static_pressure"
+label = "Pressure at sprinkler (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.readable.flowing"
+kind = "readable"
+field = "report.flowing_pressure"
+label = "Pressure at sprinkler (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.readable.result"
+kind = "readable"
+field = "report.result"
+label = "Result"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.non_negative.static"
+kind = "non_negative"
+field = "report.static_pressure"
+label = "Pressure at sprinkler (static)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.non_negative.flowing"
+kind = "non_negative"
+field = "report.flowing_pressure"
+label = "Pressure at sprinkler (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+[[rules]]
+id = "spr.test.flowing_not_above_static"
+kind = "flowing_not_above_static"
+field = "report.flowing_pressure"
+label = "Pressure at sprinkler (flowing)"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+# Add min = <count> once Ian gives the minimum number of photos.
+[[rules]]
+id = "spr.test.photos.count"
+kind = "min_photos"
+label = "Photos"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+# Add min_score = <variance of Laplacian> once Ian has marked sample photos acceptable or not.
+[[rules]]
+id = "spr.test.photos.blur"
+kind = "blur"
+label = "Photos"
+severity = "BLOCKING"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]
+
+# Add expected_subject = "<what each photo must show>" once Ian defines it.
+[[rules]]
+id = "spr.test.photos.subject"
+kind = "photo_subject"
+label = "Photos"
+severity = "ADVISORY"
+status = "PROPOSED_UNCONFIRMED"
+templates = ["SPRINKLER_TEST"]

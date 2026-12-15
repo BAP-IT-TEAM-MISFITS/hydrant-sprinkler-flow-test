@@ -1,0 +1,7 @@
+# One PDF carrying both a hydrant and a sprinkler title.
+title = "REDMEN HYDRANT FLOW TESTING REPORT"
+rows = [
+    ["REDMEN SPRINKLER FLOW TEST"],
+    ["Date", "02-12-2026"],
+    ["Job number", "900707"],
+]

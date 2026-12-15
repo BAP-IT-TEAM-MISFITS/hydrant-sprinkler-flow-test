@@ -1,0 +1,20 @@
+title = "REDMEN HYDRANT FLOW TESTING REPORT"
+logo = true
+rows = [
+    ["Date", "01-12-2026", "Time", "09:00"],
+    ["Job number", "900101"],
+    ["Site / address", "12 Example Road, Sampleton"],
+    ["Name of tester", "Tester B"],
+    ["System duty requirements (as per hydrant block plan)", "10 L/s @ 250 kPa"],
+    ["Number of hydrants located on site", "2"],
+    ["Elevation of highest hydrant from booster", "3 m"],
+    ["Location of most hydraulically disadvantaged hydrant", "North stair"],
+    ["Towns mains pressure at booster", "450 kPa"],
+    ["Flow orifice size", "25mm"],
+    ["Pressure at hydrant (static)", "600 kPa"],
+    ["Pressure at hydrant (flowing)", "400 kPa"],
+    ["Result", "12 L/s @ 400 kPa"],
+    ["Site photos"],
+    ["Test photos"],
+]
+photos = ["sharp", "sharp", "blurred"]
