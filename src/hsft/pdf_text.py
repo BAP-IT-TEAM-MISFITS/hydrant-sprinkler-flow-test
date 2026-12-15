@@ -25,7 +25,9 @@ class PdfUnreadableError(ValueError):
 
 class Word(Record):
     x0: float
+    x1: float
     text: str
+    font: str
 
 
 class TextLine(Record):
@@ -62,7 +64,12 @@ def _lines(page_number: int, words: list[dict[str, Any]]) -> list[TextLine]:
             page=page_number,
             top=float(row[0]["top"]),
             words=tuple(
-                Word(x0=float(word["x0"]), text=str(word["text"]))
+                Word(
+                    x0=float(word["x0"]),
+                    x1=float(word["x1"]),
+                    text=str(word["text"]),
+                    font=str(word["fontname"]),
+                )
                 for word in sorted(row, key=lambda item: float(item["x0"]))
             ),
         )

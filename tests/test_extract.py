@@ -1,6 +1,7 @@
 """Reading a whole form PDF into a FlowTest. Never guess: unclear values are flags."""
 
 import hashlib
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -20,12 +21,13 @@ from hsft.flow import (
     ANNUBAR_SIZE_MISSING,
     UNSUPPORTED_ANNUBAR_SIZE,
 )
-from hsft.forms import LABEL_NOT_FOUND
+from hsft.forms import LABEL_NOT_FOUND, read_header
 from hsft.models import FormKind, Provenance, Severity, Template
 from hsft.parsing import UNIT_MISSING
+from hsft.pdf_text import read_pdf_text
 from hsft.photo_subject import StubSubjectChecker
 from hsft.verdict import Suggestion
-from tests._fixtures import form_pdf, pdf_from_rows
+from tests._fixtures import filled, form_pdf, pdf_from_rows, placed_pdf, printed
 from tests._scan import REPO_ROOT
 
 SHEET_COLUMNS = [
@@ -264,6 +266,76 @@ def test_unclear_pumps_value_is_flagged() -> None:
     extraction = extract(pdf, Template.SPRINKLER_SHEET)
     assert extraction.test.pumps is None
     assert codes(extraction)["pumps"]
+
+
+# --- GoFormz layouts: values below or around their labels ----------------------------------------
+# Positions and fonts copy the real GoFormz PDFs (printed labels bold, filled-in values regular);
+# the values are made up.
+
+GOFORMZ_SHEET_HEADER = [
+    printed(21, 120, "SITE"),
+    printed(243, 120, "DATE"),
+    printed(354, 120, "JOB#"),
+    filled(244, 131, "05-12-2026"),
+    filled(355, 131, "900808"),
+    printed(21, 147, "ANNUBAR SIZE"),
+    printed(243, 147, "PROBE"),
+    printed(354, 147, "PUMPS"),
+    printed(420, 154.5, "YES", size=10),
+    printed(505, 154.5, "NO", size=10),
+    filled(22, 159, "50mm"),
+    filled(244, 159, "50"),
+    # A value further down whose column edge sits just left of PUMPS: never read as Pumps.
+    filled(352, 183, "274"),
+]
+
+
+def test_sheet_header_values_below_their_labels() -> None:
+    test = extract(placed_pdf([GOFORMZ_SHEET_HEADER]), Template.SPRINKLER_SHEET).test
+    assert (test.job_number, test.test_date, test.site) == ("900808", date(2026, 12, 5), None)
+    assert (test.annubar_mm, test.probe) == (50, "50")
+
+
+def test_printed_options_under_a_label_are_not_its_value() -> None:
+    extraction = extract(placed_pdf([GOFORMZ_SHEET_HEADER]), Template.SPRINKLER_SHEET)
+    assert extraction.test.pumps is None
+    assert "pumps" not in codes(extraction)
+
+
+GOFORMZ_HYDRANT = [
+    printed(55, 187, "DATE:"),
+    filled(96, 188, "05-12-2026", size=10),
+    printed(406, 187, "JOB NUMBER:"),
+    filled(158, 210.7, "Example House - Sample Living", size=10),
+    printed(55, 213.8, "SITE / ADDRESS:"),
+    filled(158, 221.4, "12 Example Road, Sampleton NSW 2000", size=10),
+    printed(55, 317, "RESULT:"),
+    filled(235, 346.6, "6.5L/s @ 340kpa", size=19.5),
+    printed(55, 380, "PHOTO:"),
+]
+
+
+def test_hydrant_values_around_and_below_their_labels() -> None:
+    test = extract(placed_pdf([GOFORMZ_HYDRANT]), Template.HYDRANT_REPORT).test
+    assert test.site == "Example House - Sample Living 12 Example Road, Sampleton NSW 2000"
+    assert test.test_date == date(2026, 12, 5)
+    assert test.report is not None
+    assert (test.report.result.flow.value, test.report.result.pressure.value) == (
+        Decimal("390.0"),
+        Decimal(340),
+    )
+
+
+def test_blank_label_with_nothing_in_its_column_stays_blank() -> None:
+    extraction = extract(placed_pdf([GOFORMZ_HYDRANT]), Template.HYDRANT_REPORT)
+    assert extraction.test.job_number is None
+    assert LABEL_NOT_FOUND not in codes(extraction).get("job_number", set())
+
+
+def test_header_below_label_is_read_for_filing() -> None:
+    text = read_pdf_text(placed_pdf([GOFORMZ_SHEET_HEADER]))
+    header = read_header(text, Template.SPRINKLER_SHEET)
+    assert (header.job_number, header.site, header.test_date) == ("900808", None, "05-12-2026")
 
 
 # --- Sprinkler test report ----------------------------------------------------------------------

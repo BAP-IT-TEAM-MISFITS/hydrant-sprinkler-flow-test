@@ -1,19 +1,28 @@
 """Form templates: printed titles, field labels, and reading header values next to their labels.
 
 Labels are the printed field labels recorded in the HSFT vault field lists. A value is the text to
-the right of its label on the same printed line, up to the next known label. A label that cannot
-be found is a flag, never a guessed value.
+the right of its label on the same printed line, up to the next known label. When that is empty,
+GoFormz layouts put the filled-in value, in another font than the printed label, either just
+above and below the label line (a wrapped value) or under the label in its column. A label that
+cannot be found is a flag, never a guessed value.
 """
 
+import math
 import re
 from collections.abc import Mapping
 from enum import StrEnum
 from typing import Final
 
 from hsft.models import Flag, Record, Severity, Template
-from hsft.pdf_text import PdfText, Word
+from hsft.pdf_text import PdfText, TextLine, Word
 
 LABEL_NOT_FOUND = "LABEL_NOT_FOUND"
+# A wrapped value's lines lie within this distance (points) of the label line.
+WRAP_DISTANCE: Final = 8.0
+# A value under its label lies within this distance (points) below the label line.
+BELOW_DISTANCE: Final = 36.0
+# Words may start a little left of the printed label or column edge.
+EDGE_TOLERANCE: Final = 2.0
 
 
 class Classification(StrEnum):
@@ -142,9 +151,53 @@ def label_not_found(field: str, label: str) -> Flag:
     )
 
 
+def _next_label_x(words: tuple[Word, ...], end: int, stops: tuple[str, ...]) -> float:
+    """Where the next known label on the line starts, or infinity."""
+    for index in range(end, len(words)):
+        if any(label_end(words, index, stop) for stop in stops):
+            return words[index].x0
+    return math.inf
+
+
+def _value_around(pdf: PdfText, at: int, start: int, end: int, right: float) -> str | None:
+    """A value not on the label's line: in another font than the label, either wrapped just above
+    and below the label line to its right, or under the label in its column. Printed text in the
+    label's font under the label ends the field, so printed options are never read as its value."""
+    line = pdf.lines[at]
+    label_font = line.words[start].font
+
+    def values(other: TextLine, left: float) -> list[Word]:
+        return [w for w in other.words if left <= w.x0 < right - EDGE_TOLERANCE]
+
+    after_label = line.words[end - 1].x1 - EDGE_TOLERANCE
+    wrapped = [
+        word.text
+        for other in pdf.lines
+        if other is not line
+        and other.page == line.page
+        and abs(other.top - line.top) <= WRAP_DISTANCE
+        for word in values(other, after_label)
+        if word.font != label_font
+    ]
+    if wrapped:
+        return " ".join(wrapped)
+
+    column = line.words[start].x0 - EDGE_TOLERANCE
+    for other in pdf.lines[at + 1 :]:
+        if other.page != line.page or other.top - line.top > BELOW_DISTANCE:
+            break
+        under = values(other, column)
+        if any(word.font == label_font for word in under):
+            break
+        if under:
+            return " ".join(word.text for word in under)
+    return None
+
+
 def _value_after(pdf: PdfText, label: str, stops: tuple[str, ...]) -> tuple[bool, str | None]:
-    """(label found, value). The value runs to the next known label on the line."""
-    for line in pdf.lines:
+    """(label found, value). The value runs to the next known label on the line; when there is
+    none there, it is read around or under the label."""
+    for at, line in enumerate(pdf.lines):
         for start in range(len(line.words)):
             end = label_end(line.words, start, label)
             if end is None:
@@ -154,7 +207,10 @@ def _value_after(pdf: PdfText, label: str, stops: tuple[str, ...]) -> tuple[bool
                 if any(label_end(line.words, index, stop) for stop in stops):
                     break
                 value.append(line.words[index].text)
-            return True, " ".join(value) or None
+            if value:
+                return True, " ".join(value)
+            right = _next_label_x(line.words, end, stops)
+            return True, _value_around(pdf, at, start, end, right)
     return False, None
 
 

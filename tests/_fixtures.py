@@ -153,6 +153,34 @@ def kerned_label_pdf(first: str, second: str, overlap: float) -> bytes:
     return buffer.getvalue()
 
 
+PRINTED_FONT = "Helvetica-Bold"
+VALUE_FONT = "Helvetica"
+# (x, top, text, font, size): top is measured down from the top of the page, as pdfplumber does.
+Placed = tuple[float, float, str, str, float]
+
+
+def placed_pdf(pages: list[list[Placed]]) -> bytes:
+    """Text at exact positions, to copy a GoFormz layout: printed labels in one font, filled-in
+    values in another, values beside, above or below their labels."""
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer, pagesize=A4, invariant=1)
+    for items in pages:
+        for x, top, text, font, size in items:
+            page.setFont(font, size)
+            page.drawString(x, A4[1] - top - size * 0.8, text)
+        page.showPage()
+    page.save()
+    return buffer.getvalue()
+
+
+def printed(x: float, top: float, text: str, size: float = 8) -> Placed:
+    return (x, top, text, PRINTED_FONT, size)
+
+
+def filled(x: float, top: float, text: str, size: float = 7) -> Placed:
+    return (x, top, text, VALUE_FONT, size)
+
+
 def form_pdf(name: str) -> bytes:
     spec = _spec(FORMS / f"{name}.toml")
     return pdf_from_rows(
