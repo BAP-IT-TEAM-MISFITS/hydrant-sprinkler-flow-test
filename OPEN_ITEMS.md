@@ -21,13 +21,13 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 14 | Sprinkler sheet with Site left blank. | Advisory, not blocking (some sampled sheets leave it blank). | Ian |
 | 15 | One PDF carrying both a hydrant and a sprinkler title (Ian says the tests can share a form). | `UNSURE`: goes to a person, not filed. | Ian |
 | 16 | A different form with the same job, site, kind and date as one already filed (a corrected form?). | Filed as `-v2` with flag `FILED_AS_VERSION`; nothing overwritten. | Ian |
-| 17 | Where the values sit on real GoFormz PDFs. | Header values are read to the right of the label on the same line. Unproven on real forms until the shadow run; a label not found is a flag, never a guess. | Macky (export), then Ian |
+| 17 | Where the values sit on real GoFormz PDFs. | Header values are read to the right of the label on the same line. Unproven on real forms until the shadow run; a label not found is a flag, never a guess. | Macky (GoFormz PDFs pulled by Ian's labelled job numbers), then Ian |
 | 18 | The sender addresses and subject wording of flow test emails (`HSFT_INTAKE_SENDERS`, `HSFT_INTAKE_SUBJECTS`). | Not set: only the form title is used. | Ian or Macky |
 | 19 | Scanned PDFs with no text layer. | `UNSURE`, no OCR in the pilot. | Ian |
 | 20 | Can an incomplete decision be reopened? | No: `DECIDED_INCOMPLETE` is final; a corrected form arrives as a new item. | Ian |
 | 21 | Report pressures written without a unit (for example "600"). | Not read: `UNIT_MISSING`, so the readable rule raises a blocking flag. kPa is not assumed. | Ian |
 | 22 | Which images on a real form are photos. | Images of at least 72 points a side count as photos; smaller ones (logos) are left out. Unproven until the shadow run. | Ian, Macky |
-| 23 | Layout of the sprinkler sheet readings table on real PDFs. | Read by column under the printed headings, one row per printed row number; rows with no readings are skipped. Unproven until the shadow run. | Macky (export), then Ian |
+| 23 | Layout of the sprinkler sheet readings table on real PDFs. | Read by column under the printed headings, one row per printed row number; rows with no readings are skipped. Unproven until the shadow run. | Macky (GoFormz PDFs pulled by Ian's labelled job numbers), then Ian |
 | 24 | Should advisory items appear in the incomplete-form email? | No: the email lists blocking items only. | Ian |
 | 25 | Draft recipients (`HSFT_DRAFT_TO`), including which Stefan. | Not set: the draft says "To: to be added by Ian". The greeting uses the first names in the configured addresses. | Macky |
 | 26 | How the Pumps field is filled in on the sheet. | Yes / no, or a number of pumps (0 means none); anything else is a flag. | Ian |
@@ -39,3 +39,4 @@ marks these as `PROPOSED_UNCONFIRMED` or flags them; it never treats them as set
 | 32 | Where the CLI finds `rules/` and `mappings/`. | In the project checkout (`uv run hsft`); packaging them comes with M9 Docker. | Macky |
 | 33 | Who may record a decision with `hsft decide`. | Anyone running the CLI, with the reviewer name typed in (free text, not checked against a list); the pilot records Ian's call. | Macky |
 | 34 | Re-running `hsft check` after a rule change. | Shows the new result but keeps the suggestion recorded at the first check; the ledger history is not rewritten. | Ian |
+| 35 | Incomplete-form draft wording now that forms are pulled from GoFormz by job number: should it still ask for the form to be "sent back to the technical inbox" (`src/hsft/drafts.py:144-145`)? | Unchanged: the draft still says "sent back to the technical inbox". | Ian |

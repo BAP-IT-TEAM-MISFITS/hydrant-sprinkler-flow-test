@@ -8,7 +8,10 @@ person. Nothing in this repository sends email, writes to Simpro or Xero, or cal
 ## Milestones
 
 The pilot (workflow v0.5-gamma, steps 22 to 25) is the first milestone set. It runs in shadow mode on
-synthetic fixtures and on forms the Technical Team exports by hand.
+synthetic fixtures and on real GoFormz PDFs. For the shadow run, Ian labels sample job numbers in
+the Google Sheet "HSFT Pilot - Sample Form Labels (for Ian)", tab "Labels (Ian)", and Macky pulls
+those forms from GoFormz (through Mario Garbo) into the drop folder. Ian no longer exports forms
+from the technical inbox.
 
 | Milestone | Scope | State |
 |---|---|---|
@@ -20,7 +23,7 @@ synthetic fixtures and on forms the Technical Team exports by hand.
 | M6 | Step 25 graphing-sheet pre-fill: JSON payload and CSV paste block | Done |
 | M7 | The `hsft` command line; Gemini flag read (off by default) | Done, awaiting commit approval |
 | M8 | Gemini photo subject checker behind `HSFT_GEMINI_PHOTO_CHECK` (fake client tests only) | Next |
-| Shadow run | Forms Ian exports, compared with his own call | After M8, when the export is in place |
+| Shadow run | GoFormz PDFs Macky pulls by Ian's labelled job numbers, compared with Ian's labels | After M8, once the labelled forms are pulled |
 | M9 | Docker | Deferred until after the pilot |
 
 ## Structure
@@ -61,13 +64,14 @@ docs/       architecture.md
   Testing Sheet (no photo section) are `NOT_APPLICABLE`. The photo subject check is a stub that
   reports `UNCHECKED` ("Gemini check disabled") and only runs on photos the blur check did not
   flag. Ian approves complete or incomplete; the check only advises.
-- **Step 22 intake and filing:** reads a local drop folder of exported `.eml` and `.pdf` files
-  (never the live inbox, and never writes to the folder). Each PDF attachment, including those in
-  forwarded messages, is classified by its printed form title as `HYDRANT`, `SPRINKLER`,
-  `NOT_A_FLOW_FORM` or `UNSURE`. The title decides; the sender and subject patterns only turn
-  "not a form" into `UNSURE`. Unsure items (no known title but a flow test mentioned, more than one
-  title, no text layer, unreadable PDF, or a flow test email without a PDF) go to a person and are
-  never filed. Flow forms are copied to the store as
+- **Step 22 intake and filing:** reads a local drop folder of `.eml` and `.pdf` files (never the
+  live inbox, and never writes to the folder). In the shadow run the folder holds the GoFormz PDFs
+  Macky pulls by Ian's labelled job numbers; a loose PDF is read as it is. Each PDF attachment,
+  including those in forwarded messages, is classified by its printed form title as `HYDRANT`,
+  `SPRINKLER`, `NOT_A_FLOW_FORM` or `UNSURE`. The title decides; the sender and subject patterns
+  only turn "not a form" into `UNSURE`. Unsure items (no known title but a flow test mentioned, more
+  than one title, no text layer, unreadable PDF, or a flow test email without a PDF) go to a person
+  and are never filed. Flow forms are copied to the store as
   `<job number>-<site slug>-<hydrant|sprinkler>-<yyyy-mm-dd>.pdf`, read from the form's Job
   number, Site and Date labels; a missing or unreadable value becomes `JOB-UNKNOWN`,
   `SITE-UNKNOWN` or `DATE-UNKNOWN` with a flag. The same bytes are never filed twice ("already
@@ -117,7 +121,7 @@ outside the repository working tree.
 
 | Name | Use |
 |---|---|
-| `HSFT_INBOX_DIR` | Drop folder of exported `.eml` and `.pdf` files (read only) |
+| `HSFT_INBOX_DIR` | Drop folder of `.eml` and `.pdf` files (read only); in the shadow run, the GoFormz PDFs Macky pulls by Ian's labelled job numbers |
 | `HSFT_STORE_DIR` | Where filed forms are copied |
 | `HSFT_VAR_DIR` | Local state: the JSON ledger |
 | `HSFT_OUT_DIR` | Generated output: `drafts/` and `prefill/` |
