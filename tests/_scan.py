@@ -38,8 +38,14 @@ IGNORED_DIRS = frozenset(
         ".pytest_cache",
         ".mypy_cache",
         ".ruff_cache",
+        "dist",
+        "build",
     }
 )
+# The scanner's own file holds the secret pattern definitions, and some of them match their own
+# description. Apart from git-ignored folders and local .env files, it is the one file the
+# repository-wide secret scan skips.
+SCANNER_FILE = Path("tests") / "_scan.py"
 
 # Imports that would give the package a way to send, fetch or reach another system.
 FORBIDDEN_IMPORTS = (
@@ -194,6 +200,19 @@ def find_secrets(roots: Iterable[Path]) -> list[str]:
                 if pattern.search(text)
             )
     return problems
+
+
+def _is_local_env_file(path: Path) -> bool:
+    """Local env files (.env, .env.local, ...) are git-ignored and never read; .env.example is."""
+    return path.name.startswith(".env") and path.name != ".env.example"
+
+
+def find_repo_secrets(repo_root: Path) -> list[str]:
+    """Secret scan of the whole repository tree: code, tests, fixtures, config and root docs."""
+    scanner = repo_root / SCANNER_FILE
+    return find_secrets(
+        path for path in iter_files(repo_root) if path != scanner and not _is_local_env_file(path)
+    )
 
 
 def find_hardcoded_cloud_config(roots: Iterable[Path]) -> list[str]:

@@ -98,6 +98,23 @@ def test_cloud_config_scanner_catches_region_and_literal_project(tmp_path: Path)
     assert len(_scan.find_hardcoded_cloud_config([tmp_path])) == 2
 
 
+@pytest.mark.parametrize("planted", ["README.md", "docs/notes.md", "tests/test_x.py", "uv.lock"])
+def test_repo_secret_scan_covers_tests_and_root_docs(tmp_path: Path, planted: str) -> None:
+    path = _write(tmp_path / planted, f"key = {FAKE_GOOGLE_KEY}\n")
+    assert _scan.find_repo_secrets(tmp_path) == [f"{path}: matches google_api_key"]
+
+
+def test_repo_secret_scan_skips_only_its_own_patterns_and_local_files(tmp_path: Path) -> None:
+    text = f"{FAKE_RAW_KEY_NAME} = {FAKE_GOOGLE_KEY}\n"
+    _write(tmp_path / "tests" / "_scan.py", text)
+    _write(tmp_path / ".env", text)
+    _write(tmp_path / "var" / "ledger.json", text)
+    example = _write(tmp_path / ".env.example", text)
+    guards = _write(tmp_path / "tests" / "test_guards.py", text)
+    found = _scan.find_repo_secrets(tmp_path)
+    assert {line.rsplit(": matches ", 1)[0] for line in found} == {str(example), str(guards)}
+
+
 def _config_roots() -> list[Path]:
     root = _scan.REPO_ROOT
     return [
@@ -110,7 +127,7 @@ def _config_roots() -> list[Path]:
 
 
 def test_repo_has_no_secrets() -> None:
-    assert _scan.find_secrets(_config_roots()) == []
+    assert _scan.find_repo_secrets(_scan.REPO_ROOT) == []
 
 
 def test_repo_has_no_hardcoded_cloud_config() -> None:
@@ -118,6 +135,12 @@ def test_repo_has_no_hardcoded_cloud_config() -> None:
 
 
 # --- I. Privacy guard ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("planted", ["form.pdf", "tests/form.pdf", "tests/data/photo.JPG"])
+def test_private_file_scanner_covers_tests_and_root(tmp_path: Path, planted: str) -> None:
+    stray = _write(tmp_path / planted, "real")
+    assert _scan.find_private_files(tmp_path) == [str(stray)]
 
 
 def test_private_file_scanner_catches_stray_files(tmp_path: Path) -> None:

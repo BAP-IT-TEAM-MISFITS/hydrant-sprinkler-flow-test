@@ -73,6 +73,7 @@ No values are stored in the repository; `.env.example` lists the names with empt
 
 ## External services
 
-None. The test suite blocks outbound network connections, and guard tests fail on send-capable
-imports, key-like strings, hard-coded Google Cloud regions or project arguments, and PDF, image or
-email files outside `fixtures/synthetic/`.
+None. The test suite blocks outbound network connections (TCP connects and UDP sends), and guard
+tests fail on send-capable imports, key-like strings anywhere in the repository (tests and root docs
+included; git-ignored folders and local `.env` files are not read), hard-coded Google Cloud regions
+or project arguments, and PDF, image or email files outside `fixtures/synthetic/`.
